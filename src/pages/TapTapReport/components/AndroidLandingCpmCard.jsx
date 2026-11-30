@@ -58,7 +58,9 @@ export default function AndroidLandingCpmCard({
       <div className="card-header bg-white border-0">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div className="fw-semibold">【Android】首页广告位CPM</div>
-          <span className="text-muted small">今日（{dayLabel}）· 左轴 position 堆叠柱 / 右轴每小时平均 CPM</span>
+          <span className="text-muted small">
+            今日（{dayLabel}）· 左轴 position 堆叠柱 / 右轴每小时平均 CPM · 悬停柱子看具体 position
+          </span>
         </div>
         <div className="text-muted small mt-1">
           {appId ? `当前仅看 APP_ID ${appId}` : '当前为全站（所有 APP）'} · 数据源
@@ -165,17 +167,33 @@ export default function AndroidLandingCpmCard({
                   labels: { formatter: (v) => Number(v).toFixed(2) },
                 },
               ],
-              legend: {
-                position: 'bottom',
-                horizontalAlign: 'center',
-                fontSize: '10px',
-                itemMargin: { horizontal: 6, vertical: 2 },
-                markers: { size: 4 },
-              },
+              // position 系列太多，图例收起来，改由悬停 tooltip 显示
+              legend: { show: false },
               tooltip: {
-                shared: true,
-                intersect: false,
-                y: { formatter: (v) => (v == null ? '-' : Number(v).toFixed(2)) },
+                shared: false,
+                intersect: true,
+                custom: ({ series: allSeries, seriesIndex, dataPointIndex, w }) => {
+                  const name = w?.config?.series?.[seriesIndex]?.name || '';
+                  const isLine = w?.config?.series?.[seriesIndex]?.type === 'line';
+                  const color = w?.config?.colors?.[seriesIndex] || '#5C6B7A';
+                  const raw = allSeries?.[seriesIndex]?.[dataPointIndex];
+                  const hour = labels[dataPointIndex] || '';
+                  const value = raw == null
+                    ? '-'
+                    : isLine
+                      ? `${Number(raw).toFixed(2)}`
+                      : `${Number(raw)} 条`;
+                  return `<div style="padding:6px 10px;font-size:12px;line-height:1.6;min-width:150px;">
+                    <div style="font-weight:600;margin-bottom:4px;">${hour}</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                      <span style="display:inline-flex;align-items:center;gap:6px;">
+                        <span style="width:8px;height:8px;border-radius:2px;background:${color};display:inline-block;"></span>
+                        <span>${name}</span>
+                      </span>
+                      <span style="font-weight:600;">${value}</span>
+                    </div>
+                  </div>`;
+                },
               },
             }}
           />
