@@ -31,16 +31,18 @@ export default function AndroidLandingCpmCard({
   const hasData = posSeries.length > 0 || (data?.hasData ?? false);
 
   // 左轴：每个 position 一个堆叠柱系列（只用左 Y 轴 0）；右轴：平均 CPM 折线（1）
+  // 折线放最前：Apex 在「堆叠柱 + 第二 Y 轴」下会把折线之后的柱系列错挂到右轴，
+  // 折线在前时柱系列都留在左轴
   const series = [
+    { name: '平均 CPM', type: 'line', yAxisIndex: 1, data: avg },
     ...posSeries.map((s) => ({
       name: `position ${s.position}`,
       type: 'bar',
       yAxisIndex: 0,
       data: s.data,
     })),
-    { name: '平均 CPM', type: 'line', yAxisIndex: 1, data: avg },
   ];
-  const colors = [...posSeries.map((_, i) => AD_MATERIAL_COLORS[i % AD_MATERIAL_COLORS.length]), '#232B33'];
+  const colors = ['#232B33', ...posSeries.map((_, i) => AD_MATERIAL_COLORS[i % AD_MATERIAL_COLORS.length])];
 
   // 显式给定两轴上限：左轴按「每小时 position 堆叠合计」的最大值，右轴按平均 CPM 放大 20%，
   // 避免 Apex 在「堆叠柱 + 右轴折线」下把范围算到另一条轴上
@@ -48,8 +50,8 @@ export default function AndroidLandingCpmCard({
   const leftMax = Math.max(5, Math.ceil(Math.max(...stackTotals, 0) / 5) * 5);
   const avgVals = avg.filter((v) => v != null);
   const rightMax = Math.max(1, Math.ceil(Math.max(...avgVals, 0) * 1.2));
-  const strokeWidths = [...posSeries.map(() => 0), 2.5];
-  const strokeDashArray = [...posSeries.map(() => 0), 4];
+  const strokeWidths = [2.5, ...posSeries.map(() => 0)];
+  const strokeDashArray = [4, ...posSeries.map(() => 0)];
 
   return (
     <div className="card border-0 shadow-sm mb-4">
@@ -147,12 +149,19 @@ export default function AndroidLandingCpmCard({
               fill: { opacity: 1 },
               xaxis: { type: 'category', categories: labels, labels: { rotate: -45 } },
               yaxis: [
-                { title: { text: 'position' }, min: 0, max: leftMax },
+                {
+                  title: { text: 'position' },
+                  min: 0,
+                  max: leftMax,
+                  // 用 seriesName 显式把柱系列绑到左轴（Apex 在堆叠 + 双轴下会误挂右轴）
+                  seriesName: posSeries.map((p) => `position ${p.position}`),
+                },
                 {
                   opposite: true,
                   title: { text: '平均 CPM' },
                   min: 0,
                   max: rightMax,
+                  seriesName: '平均 CPM',
                   labels: { formatter: (v) => Number(v).toFixed(2) },
                 },
               ],
