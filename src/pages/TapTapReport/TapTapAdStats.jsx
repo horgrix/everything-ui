@@ -3,7 +3,7 @@
  * - 【广告大盘】日趋势：本周 vs 上周（x=星期几，本周实线加粗 / 上周虚线）
  * - 其余指标待接入（数据表与口径确认后替换占位）
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import SparkStackBar from '../../components/common/SparkStackBar';
 import { formatNumber } from '../../utils/formatters';
 import {
@@ -267,6 +267,9 @@ function AdMetricHint() {
 }
 
 export default function TapTapAdStats() {
+  // 【Android】首页广告位CPM 的查询条件：留空 = 全站，填 APP_ID = 只看该应用
+  const [androidCpmAppId, setAndroidCpmAppId] = useState('');
+
   // KPI：今日曝光（SQLite 当日累计）+ 昨日 / 上周同日（MySQL v09 日表）
   const todayExposureQuery = useSqlQuery(
     'taptap-ad-today-exposure',
@@ -310,8 +313,8 @@ export default function TapTapAdStats() {
   // 【Android】首页广告位 CPM（当天、原始小时表）
   const androidCpmQuery = useSqlQuery(
     'taptap-ad-android-landing-cpm',
-    buildAndroidLandingCpmSql,
-    [],
+    () => buildAndroidLandingCpmSql(new Date(), androidCpmAppId || null),
+    [androidCpmAppId],
     transformAndroidLandingCpm,
     { enabled: true, staleTime: 2 * 60 * 1000 },
   );
@@ -395,6 +398,8 @@ export default function TapTapAdStats() {
         loading={androidCpmQuery.isLoading}
         error={androidCpmQuery.error?.message}
         dayLabel={formatDayLabel()}
+        appId={androidCpmAppId}
+        onAppIdChange={setAndroidCpmAppId}
       />
 
       {/* 今日广告曝光明细（今日全部有曝光的 APP，不设 TopN） */}

@@ -9,7 +9,14 @@ import LineChart from '../../../components/charts/LineChart';
  *
  * @param {{labels:string[], values:Array<number|null>, hasData:boolean}} data
  */
-export default function AndroidLandingCpmCard({ data, loading = false, error = null, dayLabel = '' }) {
+export default function AndroidLandingCpmCard({
+  data,
+  loading = false,
+  error = null,
+  dayLabel = '',
+  appId = '',
+  onAppIdChange = () => {},
+}) {
   const labels = data?.labels || [];
   const values = data?.values || [];
 
@@ -30,11 +37,37 @@ export default function AndroidLandingCpmCard({ data, loading = false, error = n
       <div className="card-header bg-white border-0">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div className="fw-semibold">【Android】首页广告位CPM</div>
-          <span className="text-muted small">今日（{dayLabel}）· 每小时 flow_cpm 平均</span>
+          <div className="d-flex align-items-center flex-wrap gap-2">
+            <span className="text-muted small">今日（{dayLabel}）· 每小时 flow_cpm 平均</span>
+            {/* 查询条件：留空 = 全站，填 APP_ID = 只看该应用 */}
+            <div className="d-flex align-items-center gap-1">
+              <span className="text-muted small">APP_ID</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="form-control form-control-sm"
+                style={{ width: 120 }}
+                placeholder="留空为整体"
+                value={appId}
+                onChange={(e) => onAppIdChange(e.target.value.replace(/\D/g, ''))}
+                aria-label="按 APP_ID 筛选"
+              />
+              {appId && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={() => onAppIdChange('')}
+                  title="清空 APP_ID，回到全站"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+          </div>
         </div>
         <div className="text-muted small mt-1">
-          数据源 taptap_app_android_landing_ad_hourly（is_ad=&apos;True&apos; 或 pcebid=&apos;pcebid&apos;）；上游只对最新快照写入
-          flow_cpm，未写入的小时没有点
+          {appId ? `当前仅看 APP_ID ${appId}` : '当前为全站（所有 APP）'} · 数据源 taptap_app_android_landing_ad_hourly
+          （is_ad=&apos;True&apos; 或 pcebid=&apos;pcebid&apos;）；上游只对最新快照写入 flow_cpm，未写入的小时没有点
         </div>
       </div>
       <div className="card-body">
@@ -48,7 +81,7 @@ export default function AndroidLandingCpmCard({ data, loading = false, error = n
         {!loading && !error && !data?.hasData && (
           <div className="text-center text-muted py-5">
             <i className="bi bi-inbox fs-1 d-block mb-2" />
-            今日暂无 flow_cpm 数据
+            {appId ? `APP_ID ${appId} 今日暂无 flow_cpm 数据` : '今日暂无 flow_cpm 数据'}
           </div>
         )}
         {!loading && !error && data?.hasData && (

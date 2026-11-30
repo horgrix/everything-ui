@@ -217,9 +217,13 @@ export function buildAppReleasedSql() {
  * 【Android】首页广告位 CPM（SQLite taptap_app_android_landing_ad_hourly，当天）
  * 按小时聚合 flow_cpm 平均值（保留 2 位小数）；只取 is_ad='True' 或 pcebid='pcebid' 的命中行。
  */
-export function buildAndroidLandingCpmSql(ref = new Date()) {
+export function buildAndroidLandingCpmSql(ref = new Date(), appId = null) {
   const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const today = fmt(ref);
+  // 传入 APP_ID 时只看该应用，留空则全站
+  const id = String(appId ?? '').replace(/\D/g, '');
+  const appFilter = id ? `
+      AND app_id = ${Number(id)}` : '';
   return `
     SELECT
       substr(crawled_at, 12, 2) AS hh,
@@ -227,7 +231,7 @@ export function buildAndroidLandingCpmSql(ref = new Date()) {
     FROM taptap_app_android_landing_ad_hourly
     WHERE crawled_at >= '${today} 00'
       AND (is_ad = 'True' OR pcebid = 'pcebid')
-      AND flow_cpm IS NOT NULL AND flow_cpm > 0
+      AND flow_cpm IS NOT NULL AND flow_cpm > 0${appFilter}
     GROUP BY hh
     ORDER BY hh
   `;
