@@ -123,44 +123,14 @@ export function transformAppReleased(rows) {
 }
 
 /**
- * 【Android】首页广告位 CPM → 混合图数据
- * - labels：有 CPM 数据的小时（'HH:00'）
- * - appSeries：每个 app_id 一个堆叠柱系列（图例用 app_id，按个人 CPM 合计倒序）
- * - avg：每个小时的 flow_cpm 平均值（右轴折线），保留 2 位小数
+ * 【Android】首页广告位 CPM → 折线图数据
+ * labels：有 CPM 数据的小时（'HH:00'）；values：该小时 flow_cpm 平均（2 位小数）
  */
 export function transformAndroidLandingCpm(rows) {
-  const list = rows || [];
-  const hours = [...new Set(list.map((r) => String(r.hh)))].sort();
-  const labels = hours.map((h) => `${h}:00`);
-
-  const byApp = new Map();
-  list.forEach((r) => {
-    const appId = r.app_id;
-    if (appId == null) return;
-    const key = String(appId);
-    if (!byApp.has(key)) byApp.set(key, { key, appName: r.app_name || key, values: new Map() });
-    byApp.get(key).values.set(String(r.hh), Number(r.cpm) || 0);
-  });
-
-  // 按今日 CPM 合计倒序，保证系列顺序与配色稳定
-  const apps = [...byApp.values()].sort(
-    (a, b) => [...b.values.values()].reduce((x, y) => x + y, 0) - [...a.values.values()].reduce((x, y) => x + y, 0),
-  );
-
-  const appSeries = apps.map((a) => ({
-    key: a.key,
-    appName: a.appName,
-    data: hours.map((h) => (a.values.has(h) ? a.values.get(h) : null)),
-  }));
-
-  const avg = hours.map((h) => {
-    const vals = list
-      .filter((r) => String(r.hh) === h)
-      .map((r) => Number(r.cpm))
-      .filter((v) => Number.isFinite(v));
-    if (!vals.length) return null;
-    return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2));
-  });
-
-  return { labels, appSeries, avg, hasData: appSeries.length > 0 };
+  const list = [...(rows || [])].sort((a, b) => String(a.hh).localeCompare(String(b.hh)));
+  return {
+    labels: list.map((r) => `${r.hh}:00`),
+    values: list.map((r) => (r.cpm == null ? null : Number(r.cpm))),
+    hasData: list.length > 0,
+  };
 }
