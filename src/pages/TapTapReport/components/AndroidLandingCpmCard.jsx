@@ -27,8 +27,12 @@ export default function AndroidLandingCpmCard({
 
   const labels = positionData?.labels || data?.labels || [];
   const posSeries = positionData?.series || [];
-  const avg = data?.values || [];
-  const hasData = posSeries.length > 0 || (data?.hasData ?? false);
+  // 平均 CPM 只有部分小时有值（上游只写最新快照）：按小时对齐到图表的 labels，
+  // 否则折线会按数组下标画到 00:00、01:00 这些错误的位置
+  const avgByLabel = new Map((data?.labels || []).map((label, i) => [label, data?.values?.[i] ?? null]));
+  const avg = labels.map((label) => (avgByLabel.has(label) ? avgByLabel.get(label) : null));
+  const hasAvg = avg.some((v) => v != null);
+  const hasData = posSeries.length > 0 || hasAvg;
 
   // 左轴：每个 position 一个堆叠柱系列（只用左 Y 轴 0）；右轴：平均 CPM 折线（1）
   // 折线放最前：Apex 在「堆叠柱 + 第二 Y 轴」下会把折线之后的柱系列错挂到右轴，
