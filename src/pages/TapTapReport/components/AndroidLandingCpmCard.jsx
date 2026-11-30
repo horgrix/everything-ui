@@ -177,24 +177,40 @@ export default function AndroidLandingCpmCard({
                 shared: false,
                 intersect: true,
                 custom: ({ series: allSeries, seriesIndex, dataPointIndex, w }) => {
-                  const name = w?.config?.series?.[seriesIndex]?.name || '';
-                  const isLine = w?.config?.series?.[seriesIndex]?.type === 'line';
-                  const color = w?.config?.colors?.[seriesIndex] || '#5C6B7A';
-                  const raw = allSeries?.[seriesIndex]?.[dataPointIndex];
+                  const conf = w?.config?.series?.[seriesIndex] || {};
+                  const isLine = conf.type === 'line';
                   const hour = labels[dataPointIndex] || '';
-                  const value = raw == null
-                    ? '-'
-                    : isLine
-                      ? `${Number(raw).toFixed(2)}`
-                      : `${Number(raw)} 条`;
-                  return `<div style="padding:6px 10px;font-size:12px;line-height:1.6;min-width:150px;">
-                    <div style="font-weight:600;margin-bottom:4px;">${hour}</div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
-                      <span style="display:inline-flex;align-items:center;gap:6px;">
-                        <span style="width:8px;height:8px;border-radius:2px;background:${color};display:inline-block;"></span>
-                        <span>${name}</span>
+                  const raw = allSeries?.[seriesIndex]?.[dataPointIndex];
+
+                  if (isLine) {
+                    return `<div style="padding:6px 10px;font-size:12px;line-height:1.6;min-width:150px;">
+                      <div style="font-weight:600;margin-bottom:4px;">${hour}</div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                        <span>平均 CPM</span>
+                        <span style="font-weight:600;">${raw == null ? '-' : Number(raw).toFixed(2)}</span>
+                      </div>
+                    </div>`;
+                  }
+
+                  // 柱：position N ｜ icon + app_name : flow_cpm
+                  const posIdx = conf.name?.startsWith('position ') ? Number(conf.name.slice(9)) : null;
+                  const seriesPos = posSeries.find((p) => p.position === posIdx);
+                  const cell = seriesPos?.meta?.[dataPointIndex] || null;
+                  const icon = cell?.icon
+                    ? `<img src="${cell.icon}" width="16" height="16" style="border-radius:4px;object-fit:cover;flex-shrink:0;" />`
+                    : '';
+                  const cpm = cell?.cpm == null ? '-' : Number(cell.cpm).toFixed(2);
+
+                  return `<div style="padding:6px 10px;font-size:12px;line-height:1.6;">
+                    <div style="font-weight:600;margin-bottom:6px;">${hour}</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;">
+                      <span style="font-weight:600;">position ${posIdx ?? '-'}</span>
+                      <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
+                        ${icon}
+                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px;">${cell?.appName || '-'}</span>
+                        <span style="color:#98a2ac;">:</span>
+                        <span style="font-weight:600;">${cpm}</span>
                       </span>
-                      <span style="font-weight:600;">${value}</span>
                     </div>
                   </div>`;
                 },

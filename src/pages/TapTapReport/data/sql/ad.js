@@ -251,7 +251,11 @@ export function buildAndroidLandingPositionSql(ref = new Date(), appId = null) {
     SELECT
       substr(crawled_at, 12, 2) AS hh,
       position,
-      COUNT(*) AS cnt
+      COUNT(*) AS cnt,
+      MAX(app_id) AS app_id,
+      MAX(app_name) AS app_name,
+      MAX(icon) AS icon,
+      ROUND(AVG(flow_cpm), 2) AS cpm
     FROM taptap_app_android_landing_ad_hourly
     WHERE crawled_at >= '${today} 00'
       AND (is_ad = 'True' OR pcebid = 'pcebid')

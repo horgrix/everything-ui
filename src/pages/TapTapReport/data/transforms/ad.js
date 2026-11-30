@@ -145,9 +145,15 @@ export function transformAndroidLandingPosition(rows) {
   const hours = [...new Set(list.map((r) => String(r.hh)))].sort();
   const positions = [...new Set(list.map((r) => Number(r.position)))].sort((a, b) => a - b);
 
-  const valueMap = new Map();
+  // key = `hh-position` → { cnt, appName, icon, cpm }（每个 position 每小时只有一个占位 app）
+  const cellMap = new Map();
   list.forEach((r) => {
-    valueMap.set(`${r.hh}-${Number(r.position)}`, Number(r.cnt) || 0);
+    cellMap.set(`${r.hh}-${Number(r.position)}`, {
+      cnt: Number(r.cnt) || 0,
+      appName: r.app_name || '',
+      icon: r.icon || '',
+      cpm: r.cpm == null ? null : Number(r.cpm),
+    });
   });
 
   return {
@@ -155,7 +161,9 @@ export function transformAndroidLandingPosition(rows) {
     hours,
     series: positions.map((pos) => ({
       position: pos,
-      data: hours.map((h) => valueMap.get(`${h}-${pos}`) ?? 0),
+      data: hours.map((h) => cellMap.get(`${h}-${pos}`)?.cnt ?? 0),
+      // 与 data 一一对应，供 tooltip 展示 app + flow_cpm
+      meta: hours.map((h) => cellMap.get(`${h}-${pos}`) || null),
     })),
     hasData: positions.length > 0,
   };
