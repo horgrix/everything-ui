@@ -12,6 +12,7 @@ import {
   buildAdTodayHourlyTrendSql,
   buildAppTodayActionSql,
   buildAppReleasedSql,
+  buildAndroidLandingCpmSql,
   buildAdDaySummarySql,
 } from './sql';
 import {
@@ -20,11 +21,13 @@ import {
   transformAdTodayHourlyTrend,
   transformAppTodayAction,
   transformAppReleased,
+  transformAndroidLandingCpm,
   transformAdExposureHistory,
 } from './transforms';
 import { useSqlQuery, useSqlQueryV09 } from './queries';
 import DataTable from './components/DataTable';
 import AdKpiRow from './components/AdKpiRow';
+import AndroidLandingCpmCard from './components/AndroidLandingCpmCard';
 import CurrentHourAdTips from './components/CurrentHourAdTips';
 import GameChannelTrendTip from './components/GameChannelTrendTip';
 import { APP_AD_TAG_COLORS, truncateName, PercentBar, GameIcon, taptapAppUrl, PC_GAME_TYPE_META } from './shared';
@@ -304,6 +307,15 @@ export default function TapTapAdStats() {
     transformAppTodayAction,
     { enabled: true, staleTime: 60 * 1000 },
   );
+  // 【Android】首页广告位 CPM（当天、原始小时表）
+  const androidCpmQuery = useSqlQuery(
+    'taptap-ad-android-landing-cpm',
+    buildAndroidLandingCpmSql,
+    [],
+    transformAndroidLandingCpm,
+    { enabled: true, staleTime: 2 * 60 * 1000 },
+  );
+
   // 发布时间快照：决定 CPA 分母用下载还是预约
   const releasedQuery = useSqlQuery(
     'taptap-ad-app-released',
@@ -375,6 +387,14 @@ export default function TapTapAdStats() {
         today={todayExposureQuery.data}
         history={historyExposureQuery.data}
         loading={todayExposureQuery.isLoading || historyExposureQuery.isLoading}
+      />
+
+      {/* 【Android】首页广告位 CPM */}
+      <AndroidLandingCpmCard
+        data={androidCpmQuery.data}
+        loading={androidCpmQuery.isLoading}
+        error={androidCpmQuery.error?.message}
+        dayLabel={formatDayLabel()}
       />
 
       {/* 今日广告曝光明细（今日全部有曝光的 APP，不设 TopN） */}
