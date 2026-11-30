@@ -13,6 +13,7 @@ import {
   buildAppTodayActionSql,
   buildAppReleasedSql,
   buildAndroidLandingCpmSql,
+  buildAndroidLandingPositionSql,
   buildAdDaySummarySql,
 } from './sql';
 import {
@@ -22,6 +23,7 @@ import {
   transformAppTodayAction,
   transformAppReleased,
   transformAndroidLandingCpm,
+  transformAndroidLandingPosition,
   transformAdExposureHistory,
 } from './transforms';
 import { useSqlQuery, useSqlQueryV09 } from './queries';
@@ -318,6 +320,14 @@ export default function TapTapAdStats() {
     transformAndroidLandingCpm,
     { enabled: true, staleTime: 2 * 60 * 1000 },
   );
+  // 各 position 的逐小时命中数（左轴堆叠柱）
+  const androidPositionQuery = useSqlQuery(
+    'taptap-ad-android-landing-position',
+    () => buildAndroidLandingPositionSql(new Date(), androidCpmAppId || null),
+    [androidCpmAppId],
+    transformAndroidLandingPosition,
+    { enabled: true, staleTime: 2 * 60 * 1000 },
+  );
 
   // 发布时间快照：决定 CPA 分母用下载还是预约
   const releasedQuery = useSqlQuery(
@@ -395,8 +405,9 @@ export default function TapTapAdStats() {
       {/* 【Android】首页广告位 CPM */}
       <AndroidLandingCpmCard
         data={androidCpmQuery.data}
-        loading={androidCpmQuery.isLoading}
-        error={androidCpmQuery.error?.message}
+        positionData={androidPositionQuery.data}
+        loading={androidCpmQuery.isLoading || androidPositionQuery.isLoading}
+        error={androidCpmQuery.error?.message || androidPositionQuery.error?.message}
         dayLabel={formatDayLabel()}
         appId={androidCpmAppId}
         onApplyAppId={setAndroidCpmAppId}

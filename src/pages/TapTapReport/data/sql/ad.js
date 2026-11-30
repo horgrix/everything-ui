@@ -236,3 +236,27 @@ export function buildAndroidLandingCpmSql(ref = new Date(), appId = null) {
     ORDER BY hh
   `;
 }
+
+/**
+ * 【Android】首页广告位 position 分布（当天、逐小时）
+ * 每个 (小时, position) 一行，cnt = 该小时该位置命中的广告条数（通常是 1，即谁占了这个位）。
+ * appId 传入时只看该应用。
+ */
+export function buildAndroidLandingPositionSql(ref = new Date(), appId = null) {
+  const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const today = fmt(ref);
+  const id = String(appId ?? '').replace(/\D/g, '');
+  const appFilter = id ? ` AND app_id = ${Number(id)}` : '';
+  return `
+    SELECT
+      substr(crawled_at, 12, 2) AS hh,
+      position,
+      COUNT(*) AS cnt
+    FROM taptap_app_android_landing_ad_hourly
+    WHERE crawled_at >= '${today} 00'
+      AND (is_ad = 'True' OR pcebid = 'pcebid')
+      AND position IS NOT NULL${appFilter}
+    GROUP BY hh, position
+    ORDER BY hh, position
+  `;
+}

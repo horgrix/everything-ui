@@ -134,3 +134,29 @@ export function transformAndroidLandingCpm(rows) {
     hasData: list.length > 0,
   };
 }
+
+/**
+ * 【Android】首页广告位 position 分布 → 堆叠柱数据
+ * labels：小时（'HH:00'）；series：[{ position, data: 每小时该 position 的命中数 }]
+ * 缺失的小时补 0（堆叠图里就是没有那段）。
+ */
+export function transformAndroidLandingPosition(rows) {
+  const list = rows || [];
+  const hours = [...new Set(list.map((r) => String(r.hh)))].sort();
+  const positions = [...new Set(list.map((r) => Number(r.position)))].sort((a, b) => a - b);
+
+  const valueMap = new Map();
+  list.forEach((r) => {
+    valueMap.set(`${r.hh}-${Number(r.position)}`, Number(r.cnt) || 0);
+  });
+
+  return {
+    labels: hours.map((h) => `${h}:00`),
+    hours,
+    series: positions.map((pos) => ({
+      position: pos,
+      data: hours.map((h) => valueMap.get(`${h}-${pos}`) ?? 0),
+    })),
+    hasData: positions.length > 0,
+  };
+}

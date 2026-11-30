@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
-import LineChart from '../../../components/charts/LineChart';
+import ChartWrapper from '../../../components/charts/ChartWrapper';
+import { AD_MATERIAL_COLORS } from '../../../utils/chart-theme';
 
 /**
- * 【Android】首页广告位CPM（今日折线）
+ * 【Android】首页广告位CPM（今日混合图）
  *
- * 数据：api/data/sql 查 SQLite `taptap_app_android_landing_ad_hourly`
- *      当天、is_ad='True' 或 pcebid='pcebid' 的命中行，按小时求 flow_cpm 平均值（2 位小数）。
- * 图形：单条折线，x=小时，y=该小时平均 CPM。
+ * 数据：api/data/sql 查 SQLite `taptap_app_android_landing_ad_hourly`（当天，is_ad='True' 或 pcebid='pcebid'）
+ *   - positionData：按 (小时, position) 统计命中条数 → 左 Y 轴堆叠柱（每个 position 一个系列）
+ *   - data：按小时求 flow_cpm 平均 → 右 Y 轴折线（只有它走右轴）
  *
- * @param {{labels:string[], values:Array<number|null>, hasData:boolean}} data
+ * @param {{labels:string[], values:Array<number|null>, hasData:boolean}} data 每小时平均 CPM
+ * @param {{labels:string[], series:Array<{position:number,data:number[]}>, hasData:boolean}} positionData 各 position 每小时命中数
  */
 export default function AndroidLandingCpmCard({
   data,
+  positionData,
   loading = false,
   error = null,
   dayLabel = '',
@@ -22,31 +25,43 @@ export default function AndroidLandingCpmCard({
   const [draft, setDraft] = useState(appId);
   useEffect(() => setDraft(appId), [appId]);
 
-  const labels = data?.labels || [];
-  const values = data?.values || [];
+  const labels = positionData?.labels || data?.labels || [];
+  const posSeries = positionData?.series || [];
+  const avg = data?.values || [];
+  const hasData = posSeries.length > 0 || (data?.hasData ?? false);
 
-  const tooltipCustom = ({ series, dataPointIndex }) => {
-    const label = labels[dataPointIndex] || '';
-    const value = series?.[0]?.[dataPointIndex];
-    return `<div style="padding:6px 10px;font-size:12px;line-height:1.7;">
-      <div style="font-weight:600;margin-bottom:4px;">${label}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
-        <span>平均 CPM</span>
-        <span style="font-weight:700;">${value == null ? '-' : Number(value).toFixed(2)}</span>
-      </div>
-    </div>`;
-  };
+  // 左轴：每个 position 一个堆叠柱系列（只用左 Y 轴 0）；右轴：平均 CPM 折线（1）
+  const series = [
+    ...posSeries.map((s) => ({
+      name: `position ${s.position}`,
+      type: 'bar',
+      yAxisIndex: 0,
+      data: s.data,
+    })),
+    { name: '平均 CPM', type: 'line', yAxisIndex: 1, data: avg },
+  ];
+  const colors = [...posSeries.map((_, i) => AD_MATERIAL_COLORS[i % AD_MATERIAL_COLORS.length]), '#232B33'];
+
+  // 显式给定两轴上限：左轴按「每小时 position 堆叠合计」的最大值，右轴按平均 CPM 放大 20%，
+  // 避免 Apex 在「堆叠柱 + 右轴折线」下把范围算到另一条轴上
+  const stackTotals = labels.map((_, i) => posSeries.reduce((sum, s) => sum + (Number(s.data[i]) || 0), 0));
+  const leftMax = Math.max(5, Math.ceil(Math.max(...stackTotals, 0) / 5) * 5);
+  const avgVals = avg.filter((v) => v != null);
+  const rightMax = Math.max(1, Math.ceil(Math.max(...avgVals, 0) * 1.2));
+  const strokeWidths = [...posSeries.map(() => 0), 2.5];
+  const strokeDashArray = [...posSeries.map(() => 0), 4];
 
   return (
     <div className="card border-0 shadow-sm mb-4">
       <div className="card-header bg-white border-0">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div className="fw-semibold">【Android】首页广告位CPM</div>
-          <span className="text-muted small">今日（{dayLabel}）· 每小时 flow_cpm 平均</span>
+          <span className="text-muted small">今日（{dayLabel}）· 左轴 position 堆叠柱 / 右轴每小时平均 CPM</span>
         </div>
         <div className="text-muted small mt-1">
-          {appId ? `当前仅看 APP_ID ${appId}` : '当前为全站（所有 APP）'} · 数据源 taptap_app_android_landing_ad_hourly
-          （is_ad=&apos;True&apos; 或 pcebid=&apos;pcebid&apos;）；上游只对最新快照写入 flow_cpm，未写入的小时没有点
+          {appId ? `当前仅看 APP_ID ${appId}` : '当前为全站（所有 APP）'} · 数据源
+          taptap_app_android_landing_ad_hourly（is_ad=&apos;True&apos; 或 pcebid=&apos;pcebid&apos;）；上游只对最新快照写入
+          flow_cpm，未写入的小时没有折线点
         </div>
         {/* 查询条件：留空 = 全站，填 APP_ID = 只看该应用；点 Filter 才查询 */}
         <div className="ad-cpm-filter d-flex flex-wrap align-items-center gap-2 mt-3">
@@ -106,28 +121,54 @@ export default function AndroidLandingCpmCard({
             {error}
           </div>
         )}
-        {!loading && !error && !data?.hasData && (
+        {!loading && !error && !hasData && (
           <div className="text-center text-muted py-5">
             <i className="bi bi-inbox fs-1 d-block mb-2" />
-            {appId ? `APP_ID ${appId} 今日暂无 flow_cpm 数据` : '今日暂无 flow_cpm 数据'}
+            {appId ? `APP_ID ${appId} 今日暂无广告位数据` : '今日暂无广告位数据'}
           </div>
         )}
-        {!loading && !error && data?.hasData && (
-          <LineChart
-            series={[{ name: '平均 CPM', data: values }]}
-            height={360}
-            colors={['#5C6B7A']}
-            strokeWidth={2.5}
-            markers={4}
-            toolbar={false}
-            xaxisOverrides={{ type: 'category', categories: labels, labels: { rotate: -45 } }}
-            yaxisOverrides={{
-              min: 0,
-              title: { text: '平均 CPM' },
-              labels: { formatter: (v) => Number(v).toFixed(2) },
+        {!loading && !error && hasData && (
+          <ChartWrapper
+            type="bar"
+            height={420}
+            series={series}
+            options={{
+              chart: {
+                type: 'bar',
+                stacked: true,
+                toolbar: { show: false },
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              },
+              colors,
+              plotOptions: { bar: { columnWidth: '45%', borderRadius: 2 } },
+              dataLabels: { enabled: false },
+              stroke: { width: strokeWidths, dashArray: strokeDashArray, curve: 'smooth' },
+              markers: { size: 4, hover: { size: 7 } },
+              fill: { opacity: 1 },
+              xaxis: { type: 'category', categories: labels, labels: { rotate: -45 } },
+              yaxis: [
+                { title: { text: 'position' }, min: 0, max: leftMax },
+                {
+                  opposite: true,
+                  title: { text: '平均 CPM' },
+                  min: 0,
+                  max: rightMax,
+                  labels: { formatter: (v) => Number(v).toFixed(2) },
+                },
+              ],
+              legend: {
+                position: 'bottom',
+                horizontalAlign: 'center',
+                fontSize: '10px',
+                itemMargin: { horizontal: 6, vertical: 2 },
+                markers: { size: 4 },
+              },
+              tooltip: {
+                shared: true,
+                intersect: false,
+                y: { formatter: (v) => (v == null ? '-' : Number(v).toFixed(2)) },
+              },
             }}
-            legendOverrides={{ show: false }}
-            tooltipCustom={tooltipCustom}
           />
         )}
       </div>
