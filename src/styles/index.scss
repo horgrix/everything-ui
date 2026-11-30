@@ -617,3 +617,17 @@ footer {
     }
   }
 }
+
+// ========== 广告统计：APP_ID 筛选输入框的占位提示（灰色斜体 + 略透明） ==========
+.ad-cpm-filter {
+  input::placeholder {
+    color: #98a2ac;
+    font-style: italic;
+    opacity: 0.7;
+  }
+
+  input:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.12);
+  }
+}

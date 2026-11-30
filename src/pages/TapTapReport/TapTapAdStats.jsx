@@ -399,7 +399,7 @@ export default function TapTapAdStats() {
         error={androidCpmQuery.error?.message}
         dayLabel={formatDayLabel()}
         appId={androidCpmAppId}
-        onAppIdChange={setAndroidCpmAppId}
+        onApplyAppId={setAndroidCpmAppId}
       />
 
       {/* 今日广告曝光明细（今日全部有曝光的 APP，不设 TopN） */}
