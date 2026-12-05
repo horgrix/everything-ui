@@ -6,6 +6,7 @@ import { withCoreKpis, withLineLabels } from './coreKpis';
 import { buildDownloadTrend, useSmallGameSeries, withSmallGame } from './distSeries';
 import { normalizeReserve } from './reserve';
 import { ReserveSection } from './ReserveSection';
+import { FcpmSection } from './FcpmSection';
 import { Panel, Placeholder, fmtCutoff, fmtDateTime } from './prKit';
 import {
   Cover,
@@ -396,6 +397,9 @@ export default function PeriodicReport() {
                 />
               </div>
             ))}
+            {report.fcpm && (
+              <FcpmSection fcpm={report.fcpm} isPartial={meta.isPartial === true} />
+            )}
           </section>
 
           {report.players?.length > 0 && (
