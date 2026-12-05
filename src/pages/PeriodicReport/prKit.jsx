@@ -12,6 +12,8 @@ export const LINE_META = {
   download: { label: 'TapTap 下载', short: '下载', color: '#3F7A5E', tint: '#EAF3EE', icon: 'bi-cloud-arrow-down' },
   ad: { label: 'TapTap 广告', short: '广告', color: '#A8683C', tint: '#F8EFE8', icon: 'bi-megaphone' },
   online: { label: 'TapTap PC 在线', short: '在线', color: '#3E6E9E', tint: '#EAF1F7', icon: 'bi-people' },
+  // 只给 01 核心指标的两张 FCPM 卡上色（页面上没有「FCPM 业务线」这个分区）
+  fcpm: { label: 'TapTap FCPM', short: 'FCPM', color: '#4F7C82', tint: '#EDF3F4', icon: 'bi-graph-up' },
   overview: { label: '按游戏', short: '按游戏', color: '#6B5B86', tint: '#F1EEF7', icon: 'bi-controller' },
 };
 

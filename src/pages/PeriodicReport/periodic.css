@@ -346,9 +346,19 @@
 
 .pr-kpi-grid {
   display: grid;
-  /* 6 张卡时三列两行；加了预约两张后是 8 张，四列两行更平衡（列宽自适应，窄屏自然并成 2 列） */
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  /* 10 张卡（4 款数 + 4 总量 + 2 个 FCPM）固定五列两行：
+     这样「总 FCPM 游戏款数」正好在有推广游戏款数右边、「总 FCPM 均值」在广告曝光右边。
+     用 auto-fit 会在宽屏变 4/6 列，那两张卡就落到行尾或下一行，位置就不是用户要的了。 */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 13px;
+}
+
+/* 装不下五列时退回自适应（此时换行不可避免，不勉强保持「右边」关系）。
+   门槛压到 1000px：常见 1140~1280 的窗口还要保住五列，否则那两张 FCPM 卡就掉到下一行。 */
+@media (max-width: 1000px) {
+  .pr-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
 }
 
 .pr-kpi {

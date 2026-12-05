@@ -49,7 +49,7 @@ function LoadingView() {
     <>
       <div className="pr-skeleton" style={{ height: 178, marginTop: 20, borderRadius: 20 }} />
       <div className="pr-kpi-grid" style={{ marginTop: 18 }}>
-        {Array.from({ length: 6 }).map((_, index) => (
+        {Array.from({ length: 10 }).map((_, index) => (
           <div className="pr-skeleton" key={index} style={{ height: 150 }} />
         ))}
       </div>
@@ -124,6 +124,49 @@ export default function PeriodicReport() {
 
   const coreKpis = useMemo(() => {
     const list = [...(view?.coreKpis || [])];
+    // beforeKey 支持数组：接口把「在线峰值」的键名换过一次（online_peak → online_peak_players），
+    // 只认一个名字会让新卡掉到最后一格
+    const insertAt = (item, beforeKey) => {
+      const keys = Array.isArray(beforeKey) ? beforeKey : [beforeKey];
+      const at = list.findIndex((kpi) => keys.includes(kpi.key));
+      if (at < 0) list.push(item);
+      else list.splice(at, 0, item);
+    };
+
+    // FCPM 两项也进核心指标：总 FCPM 游戏款数放在「有推广游戏款数」右边，
+    // 总 FCPM 均值放在「广告曝光」右边。数值/环比/口径说明全读 `report.fcpm.kpis`，
+    // 前端不重算（合计行是 category='all' 那一行，不含 AD / PCE 相加）。
+    const fcpmKpi = (key) => (view?.fcpm?.kpis || []).find((kpi) => kpi.key === key);
+    const mkFcpm = (key, label, shortLabel, sourceKey, unit) => {
+      const src = fcpmKpi(sourceKey);
+      if (!src || typeof src.value !== 'number') return null;
+      return {
+        key,
+        line: 'fcpm',
+        label,
+        shortLabel,
+        unit,
+        isInt: unit === '款',
+        value: src.value,
+        prevValue: src.prevValue ?? null,
+        deltaPct: src.deltaPct ?? null,
+        deltaAbs: null,
+        deltaComparable: false,
+        ...(src.deltaBlocked ? { deltaBlocked: src.deltaBlocked } : {}),
+        note: src.note || '',
+        // FCPM 2026-11-30 才有字段，没有逐期历史可画线，也不编趋势
+        trend: [],
+        availablePeriods: src.availablePeriods || [],
+        historyPoints: 0,
+        insufficientHistory: true,
+        hasValue: true,
+      };
+    };
+    const fcpmGames = mkFcpm('fcpm_apps', '总 FCPM 游戏款数', 'FCPM 款数', 'fcpm_apps', '款');
+    const fcpmAvg = mkFcpm('fcpm_avg', '总 FCPM 均值', 'FCPM 均值', 'fcpm_avg', '');
+    if (fcpmGames) insertAt(fcpmGames, 'online_game_cnt');
+    if (fcpmAvg) insertAt(fcpmAvg, ['online_peak', 'online_peak_players']);
+
     if (!reserve || reserve.available === false) return list;
     const head = reserve.headline || {};
     const blockedMap = {
@@ -169,11 +212,6 @@ export default function PeriodicReport() {
       '次',
       '期内新增预约次数合计（预约池口径，不是平台大盘）'
     );
-    const insertAt = (item, beforeKey) => {
-      const at = list.findIndex((kpi) => kpi.key === beforeKey);
-      if (at < 0) list.push(item);
-      else list.splice(at, 0, item);
-    };
     insertAt(reserveGameCnt, 'game_cnt');
     insertAt(reserveAdd, 'download_total');
     return list;
