@@ -25,6 +25,9 @@ import ChartWrapper from '../../components/charts/ChartWrapper';
 import { Panel, PanelHead, NoteMark, fmtCompact, fmtFull } from './prKit';
 
 const COLOR = '#4F7C82';
+// 坑位榜条数上限：首页广告位 2026-12 起在扩张（21 → 27 个坑位），
+// 接口给全量、不再截断，截断只在这里做，数据涨上来不用再改后端。
+const POSITION_LIMIT = 27;
 const ICON = 'bi-graph-up';
 // 坑位内 tag 堆叠条的色阶：前三个沿用页面的分型色，后两个补相近调子，「其他」用灰
 const STACK_COLORS = ['#5C7F8E', '#7E9B84', '#B99B72', '#8FA3B0', '#A9B4A0'];
@@ -390,9 +393,11 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
     (fcpm.positionTags || []).map((row) => [row.position, row])
   );
 
-  // 条形长度用 pcebidPct：这个表真正有区分度的是「该坑位里竞价位占多少」，
-  // 而 flow_cpm 均值各坑位差不多（11~15 那一档），用它画条看不出东西。
-  const list = [...positions].sort((a, b) => a.position - b.position);
+  // 按坑位号升序取前 27 个位置（用户口径：Top 27 个位置，不是按均值取前 27）；
+  // 坑位号本身有含义（第 2 位＝首页第一个广告位），排序键不用均值。
+  const allPositions = [...positions].sort((a, b) => a.position - b.position);
+  const list = allPositions.slice(0, POSITION_LIMIT);
+  const truncated = allPositions.length > list.length;
 
   return (
     <div className="pr-line-row">
@@ -402,7 +407,9 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
           color={COLOR}
           icon="bi-bar-chart-steps"
           title="坑位榜 · 按位置"
-          sub={`首页广告位共 ${list.length} 个坑位 · 按坑位号排序`}
+          sub={`首页广告位共 ${allPositions.length} 个坑位${
+            truncated ? ` · 取前 ${POSITION_LIMIT}` : ''
+          } · 按坑位号排序`}
         />
         <div style={{ padding: '2px 0' }}>
           {list.map((p, i) => (
