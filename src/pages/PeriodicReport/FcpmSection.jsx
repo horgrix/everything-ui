@@ -25,9 +25,12 @@ import ChartWrapper from '../../components/charts/ChartWrapper';
 import { Panel, PanelHead, NoteMark, fmtCompact, fmtFull } from './prKit';
 
 const COLOR = '#4F7C82';
-// 坑位榜条数上限：首页广告位 2026-12 起在扩张（21 → 27 个坑位），
-// 接口给全量、不再截断，截断只在这里做，数据涨上来不用再改后端。
-const POSITION_LIMIT = 27;
+// 坑位榜条数上限：首页广告位一直在扩张（21 → 27 → 60+），接口给全量、不截断，
+// 截断只在这里做，数据涨上来不用再改后端。
+const POSITION_LIMIT = 30;
+// 分型拆解条数上限：接口的 breakdown.limit 现在是 12，这里再兜一次，
+// 万一后端还停在 10 条（未发版）也不会把版式顶成两行以上。
+const TAG_LIMIT = 12;
 const ICON = 'bi-graph-up';
 // 坑位内 tag 堆叠条的色阶：前三个沿用页面的分型色，后两个补相近调子，「其他」用灰
 const STACK_COLORS = ['#5C7F8E', '#7E9B84', '#B99B72', '#8FA3B0', '#A9B4A0'];
@@ -67,7 +70,8 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
   const adApps = (report?.lines || [])
     .flatMap((l) => l.kpis || [])
     .find((k) => typeof k.label === 'string' && k.label.includes('有推广'))?.value;
-  const items = fcpm.breakdown?.items || [];
+  // 接口按 flow_cpm_sum 排好前 N（orderBy=flow_cpm_sum_desc），前端只截断、不重排
+  const items = (fcpm.breakdown?.items || []).slice(0, TAG_LIMIT);
   const points = fcpm.daily?.current?.points || [];
   // 条长与右侧数值用「均值」：总值受期内广告位数量影响，没有指导性。
   // 接口给了 avg 就用 avg（sum / data_cnt），没给时退回 value，免得老接口整块空白。
@@ -215,7 +219,7 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
         {items.length > 0 && (
           <div className="pr-breakdown">
             <div className="pr-breakdown-head">
-              <span className="pr-breakdown-title">分型拆解 · Top 10 Tag</span>
+              <span className="pr-breakdown-title">分型拆解 · Top 12 Tag</span>
               <span className="pr-breakdown-note">
                 {typeof tagCount === 'number' ? `共 ${tagCount} 个 tag · 取前 ${items.length}` : `取前 ${items.length}`}
                 {' · '}条形＝样本数占周总样本
@@ -426,7 +430,7 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
     (fcpm.positionTags || []).map((row) => [row.position, row])
   );
 
-  // 按坑位号升序取前 27 个位置（用户口径：Top 27 个位置，不是按均值取前 27）；
+  // 按坑位号升序取前 30 个位置（用户口径：Top 30 个位置，不是按均值取前 30）；
   // 坑位号本身有含义（第 2 位＝首页第一个广告位），排序键不用均值。
   const allPositions = [...positions].sort((a, b) => a.position - b.position);
   const list = allPositions.slice(0, POSITION_LIMIT);
