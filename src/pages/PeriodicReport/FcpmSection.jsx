@@ -27,10 +27,10 @@ import { Panel, PanelHead, NoteMark, fmtCompact, fmtFull } from './prKit';
 const COLOR = '#4F7C82';
 // 坑位榜条数上限：首页广告位一直在扩张（21 → 27 → 60+），接口给全量、不截断，
 // 截断只在这里做，数据涨上来不用再改后端。
-const POSITION_LIMIT = 30;
-// 分型拆解条数上限：接口的 breakdown.limit 现在是 12，这里再兜一次，
-// 万一后端还停在 10 条（未发版）也不会把版式顶成两行以上。
-const TAG_LIMIT = 12;
+const POSITION_LIMIT = 33;
+// 分型拆解条数上限：接口的 breakdown.limit 现在是 15，这里再兜一次，
+// 万一后端还停在旧的条数（未发版）也不会把版式顶成两行以上。
+const TAG_LIMIT = 15;
 const ICON = 'bi-graph-up';
 // 坑位内 tag 堆叠条的色阶：前三个沿用页面的分型色，后两个补相近调子，「其他」用灰
 const STACK_COLORS = ['#5C7F8E', '#7E9B84', '#B99B72', '#8FA3B0', '#A9B4A0'];
@@ -219,7 +219,7 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
         {items.length > 0 && (
           <div className="pr-breakdown">
             <div className="pr-breakdown-head">
-              <span className="pr-breakdown-title">分型拆解 · Top 12 Tag</span>
+              <span className="pr-breakdown-title">分型拆解 · Top 15 Tag</span>
               <span className="pr-breakdown-note">
                 {typeof tagCount === 'number' ? `共 ${tagCount} 个 tag · 取前 ${items.length}` : `取前 ${items.length}`}
                 {' · '}条形＝样本数占周总样本
@@ -430,7 +430,7 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
     (fcpm.positionTags || []).map((row) => [row.position, row])
   );
 
-  // 按坑位号升序取前 30 个位置（用户口径：Top 30 个位置，不是按均值取前 30）；
+  // 按坑位号升序取前 33 个位置（用户口径：Top 33 个位置，不是按均值取前 33）；
   // 坑位号本身有含义（第 2 位＝首页第一个广告位），排序键不用均值。
   const allPositions = [...positions].sort((a, b) => a.position - b.position);
   const list = allPositions.slice(0, POSITION_LIMIT);
