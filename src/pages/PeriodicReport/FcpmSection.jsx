@@ -102,15 +102,34 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
   };
   const partial = isPartial || fcpm.isPartial === true;
 
+  // 逐日趋势按「第 N 天」对齐本期与上期（两期起始日不同，按日历排会错位）：
+  // 接口的 `daily.previous` 给了上期每天的值，但只有「全部」口径（dist/distSamples 只在本期给），
+  // 所以选中某个 tag 时只画本期一条，不凭日历硬凑。
+  const curPoints = points;
+  const prevPoints = fcpm.daily?.previous?.points || [];
+  const prevPeriodKey = fcpm.daily?.previous?.periodKey;
+  const maxDay = Math.max(
+    ...curPoints.map((p) => p.day || 0),
+    ...prevPoints.map((p) => p.day || 0),
+    0
+  );
+  const dayCategories = Array.from({ length: maxDay }, (_, i) => `第 ${i + 1} 天`);
+  const byDay = (list) => new Map(list.map((p) => [p.day, p]));
+  const curByDay = byDay(curPoints);
+  const prevByDay = byDay(prevPoints);
+  const valueAt = (point, key) => {
+    if (!point) return null;
+    const v = key === 'total' ? point.total : point.dist ? point.dist[key] : null;
+    return typeof v === 'number' ? Number(v.toFixed(3)) : null;
+  };
+  // 整段没数据的曲线不挂（否则图例里多一个永远空的条目）
   const series = [
+    { name: '本期', data: dayCategories.map((_, i) => valueAt(curByDay.get(i + 1), dailyKey)) },
     {
-      name: dailyKey === 'total' ? '日均 flow_cpm' : dailyKey,
-      data: points.map((p) => {
-        const v = dailyKey === 'total' ? p.total : p.dist ? p.dist[dailyKey] : null;
-        return typeof v === 'number' ? Number(v.toFixed(3)) : null;
-      }),
+      name: prevPeriodKey ? `上期（${prevPeriodKey}）` : '上期',
+      data: dayCategories.map((_, i) => valueAt(prevByDay.get(i + 1), dailyKey)),
     },
-  ];
+  ].filter((item) => item.data.some((v) => v != null));
 
   // chips 顺序用接口的 distTags（= breakdown 那份 Top10 顺序），不按当天值重排：
   // 否则切换日期时筹码会乱跳。没有 distTags 时退回「点里出现过的键」。
@@ -269,11 +288,11 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
         )}
       </div>
 
-      {points.length > 0 && (
+      {(curPoints.length > 0 || prevPoints.length > 0) && (
         <div className="pr-daily">
           <div className="pr-daily-head">
             <span className="pr-daily-title">
-              逐日趋势 <span className="pr-breakdown-note">日均 flow_cpm · 只画已完成的日</span>
+              逐日趋势 <span className="pr-breakdown-note">本期实线 / 上期虚线 · 日均 flow_cpm</span>
             </span>
             {tagKeys.length > 0 && (
               <div className="pr-daily-chips" role="tablist" aria-label="逐日趋势指标">
@@ -309,8 +328,8 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
                   animations: { enabled: true, speed: 320 },
                   parentHeightOffset: 0,
                 },
-                colors: [COLOR],
-                stroke: { curve: 'smooth', width: 2.4 },
+                colors: [COLOR, '#A7B0B8'],
+                stroke: { curve: 'smooth', width: [2.4, 2], dashArray: [0, 5] },
                 markers: { size: 3, strokeWidth: 1.6, strokeColors: '#fff', hover: { size: 5 } },
                 dataLabels: { enabled: false },
                 grid: {
@@ -321,11 +340,12 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
                 xaxis: {
                   // 用日期而不是「第 N 天」：月报里 daily 点可能只落在月末几天，
                   // 「第 30 天」这种标签会误导，日期本身在任何期型下都是准的。
-                  categories: points.map((p) => (p.date ? p.date.slice(5) : '—')),
+                  categories: dayCategories,
                   type: 'category',
                   axisBorder: { show: false },
                   axisTicks: { show: false },
                   labels: { style: { colors: '#8A959E', fontSize: '10.5px' } },
+                  tickAmount: Math.min(maxDay, 8),
                   tooltip: { enabled: false },
                 },
                 yaxis: {
@@ -335,20 +355,31 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
                     style: { colors: '#A7B0B8', fontSize: '10px' },
                   },
                 },
-                legend: { show: false },
+                legend: {
+                  show: true,
+                  position: 'top',
+                  horizontalAlign: 'left',
+                  fontSize: '10.5px',
+                  markers: { size: 5 },
+                  labels: { colors: '#7B8993' },
+                  itemMargin: { horizontal: 8, vertical: 0 },
+                },
                 tooltip: {
                   theme: 'light',
                   shared: true,
                   intersect: false,
                   y: {
                     formatter: (v, opts) => {
-                      const p = points[opts?.dataPointIndex ?? 0];
+                      // 两条线日期与样本量都不同（上期没有 distSamples），按 seriesIndex 分开取
+                      const isCurrent = (opts?.seriesIndex ?? 1) === 0;
+                      const p = (isCurrent ? curByDay : prevByDay).get((opts?.dataPointIndex ?? 0) + 1);
                       const d = p?.date ? `${p.date} ` : '';
                       // 「全部」用 samples，具体 tag 用 distSamples[tag]；两者不能互相代替。
                       // 选具体 tag 时再带一个「占当天样本总数」的比例（分母是该日 tag='ALL' 的 samples）。
                       const n = sampleOfPoint(p, dailyKey);
                       const dayTotal = p?.samples;
                       const share =
+                        isCurrent &&
                         dailyKey !== 'total' &&
                         typeof n === 'number' &&
                         typeof dayTotal === 'number' &&
@@ -366,8 +397,10 @@ export function FcpmSection({ fcpm, report, isPartial = false }) {
           <div className="pr-daily-foot">
             <span>
               本期 {points[0]?.date?.slice(5) || '—'}~{(points[points.length - 1]?.date || '').slice(5)}
+              {prevPoints.length > 0 &&
+                ` · 上期 ${prevPoints[0]?.date?.slice(5) || '—'}~${(prevPoints[prevPoints.length - 1]?.date || '').slice(5)}`}
             </span>
-            <span>日均为每样本均值，与上面的「周总」不同口径，不可互相换算</span>
+            <span>按「第 N 天」对齐（两期起始日不同）· 日均为每样本均值，与上面的「周总」不同口径，不可互相换算</span>
             {lastIncomplete && (
               <span style={{ color: '#9A7A35' }}>
                 最后一天还没走完（样本 {lastKeySamples} vs 约 {maxKeySamples}），该点会偏低
