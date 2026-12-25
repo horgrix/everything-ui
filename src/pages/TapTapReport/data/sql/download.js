@@ -188,7 +188,7 @@ export function buildDaySummarySql(ref = new Date()) {
   `;
 }
 
-/** Lite 游戏分布（窗口内按游戏汇总下载数，降序）——饼图取 Top N + 其他 */
+/** Lite 游戏分布（窗口内按 app_id 去重列出游戏，按下载数降序）——饼图按游戏数量统计，Top N + 其他 */
 export function buildLiteDistributionSql(windowStr) {
   return `
     SELECT

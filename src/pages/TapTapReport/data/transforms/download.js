@@ -97,29 +97,27 @@ export function transformDistributionByWindow(rows) {
   };
 }
 
-/** Lite 游戏分布：窗口内按游戏下载数取 Top N + 其他，圆内总值为 Lite 总下载数 */
+/** Lite 游戏分布：窗口内按 app_id 去重统计游戏数量，取下载数 Top N 的游戏各算 1 款 + 其他（剩余游戏款数），圆内总值为 Lite 游戏总数 */
 const LITE_PIE_TOP_N = 7;
 export function transformLiteDistribution(rows) {
   const list = (rows || []).map((r) => ({
     name: String(r.app_name || r.app_id || '-'),
-    value: Number(r.download_count || 0),
   }));
-  const total = list.reduce((a, b) => a + b.value, 0);
+  const total = list.length;
   const head = list.slice(0, LITE_PIE_TOP_N);
-  const rest = list.slice(LITE_PIE_TOP_N);
-  const restValue = rest.reduce((a, b) => a + b.value, 0);
+  const restCount = list.length - head.length;
   const labels = head.map((x) => x.name);
-  const series = head.map((x) => x.value);
-  if (restValue > 0) {
+  const series = head.map(() => 1);
+  if (restCount > 0) {
     labels.push('其他');
-    series.push(restValue);
+    series.push(restCount);
   }
   return {
     lite: {
       series,
       labels,
       totalValue: total,
-      totalLabel: 'Lite下载数',
+      totalLabel: 'Lite游戏数',
     },
   };
 }
