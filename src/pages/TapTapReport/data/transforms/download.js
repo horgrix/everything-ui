@@ -16,13 +16,14 @@ export function transformAggregate(rows) {
   };
 }
 
-/** 今日实时汇总（SQLite 小时表当天聚合）：返回周几索引 + APP/PC 下载数，供日趋势图覆盖「今天」那一点 */
+/** 今日实时汇总（SQLite 小时表当天聚合）：返回周几索引 + APP/PC/Lite 下载数，供日趋势图覆盖「今天」那一点 */
 export function transformTodayRealtime(rows, ref) {
   const base = ref instanceof Date ? ref : new Date();
   const r = (rows || [])[0];
   if (!r || r.latest_hour == null) return null;
   const today = new Date(base.getFullYear(), base.getMonth(), base.getDate());
   const mondayOffset = (today.getDay() + 6) % 7;
+  const numOrNull = (v) => (v == null ? null : Number(v));
   return {
     weekdayIdx: mondayOffset,
     latestHour: String(r.latest_hour),
@@ -30,6 +31,9 @@ export function transformTodayRealtime(rows, ref) {
     pc: Number(r.pc_download_count || 0),
     nonMaker: Number(r.mini_download_count || 0),
     maker: Number(r.tmk_download_count || 0),
+    lite: Number(r.lite_download_count || 0),
+    liteYesterday: numOrNull(r.lite_yesterday_download_count),
+    liteLastWeek: numOrNull(r.lite_lastweek_download_count),
   };
 }
 

@@ -9,24 +9,36 @@ import { formatCompactNumber, formatNumber } from '../../../utils/formatters';
  * （否则拿「截至 12 时」去比「昨日全天」，环比必然是 -50% 左右的假象）。
  */
 
-/** 6 个 KPI：取今日 / 昨日 / 上周同一天的口径 */
+/** 6 个 KPI：取今日 / 昨日 / 上周同一天的口径（总下载数 = APP + PC + Lite） */
 const KPI_DEFS = [
   { key: 'total', label: '今日总下载数', icon: 'bi-download', accent: '#5C6B7A', tint: '#EDF1F5' },
   { key: 'app', label: '今日APP下载数', icon: 'bi-phone', accent: '#3E6E9E', tint: '#EAF1F6' },
   { key: 'pc', label: '今日PC下载数', icon: 'bi-pc-display', accent: '#7D8F7B', tint: '#EEF3EE' },
-  { key: 'miniTotal', label: '今日小游戏下载数', icon: 'bi-grid-3x3-gap', accent: '#8A6A33', tint: '#FBF2E7' },
   { key: 'mini', label: '今日独立小游戏下载数', icon: 'bi-puzzle', accent: '#5F4B86', tint: '#F3EFF8' },
   { key: 'tmk', label: '今日Maker小游戏下载数', icon: 'bi-tools', accent: '#8A5A45', tint: '#F6EFEC' },
+  { key: 'lite', label: '今日Lite游戏下载数', icon: 'bi-lightning-charge', accent: '#2C7A6B', tint: '#EAF5F2' },
 ];
 
-/** 今日口径（transformTodayRealtime：app / pc / nonMaker / maker）→ 与 KPI_DEFS 对齐 */
+/** 今日口径（transformTodayRealtime：app / pc / nonMaker / maker / lite）→ 与 KPI_DEFS 对齐 */
 function todayOf(realtime) {
   if (!realtime) return null;
   const app = Number(realtime.app || 0);
   const pc = Number(realtime.pc || 0);
   const mini = Number(realtime.nonMaker || 0);
   const tmk = Number(realtime.maker || 0);
-  return { app, pc, mini, tmk, miniTotal: mini + tmk, total: app + pc };
+  const lite = Number(realtime.lite || 0);
+  return { app, pc, mini, tmk, lite, total: app + pc + lite };
+}
+
+/** 昨日 / 上周同日：补上 Lite 下载数（来自 SQLite 小时表），总下载数同步加上 Lite */
+function historyWithLite(day, lite) {
+  if (!day) return null;
+  const hasLite = lite != null;
+  return {
+    ...day,
+    lite: hasLite ? Number(lite) : null,
+    total: day.total == null && !hasLite ? null : Number(day.total || 0) + (hasLite ? Number(lite) : 0),
+  };
 }
 
 /** 万位以上用「万/亿」，万位以下用千分位，避免 5421 这种小数值没有分隔符 */
@@ -59,8 +71,8 @@ export default function DownloadKpiRow({ realtime, history, loading = false, upd
   // 今日是否已走完（小时表最后一个点是 22 时）：未走完只给对照值，不出环比
   const latestHourOfDay = realtime?.latestHour ? Number(String(realtime.latestHour).slice(11, 13)) : null;
   const fullDay = latestHourOfDay != null && latestHourOfDay >= 22;
-  const yesterday = history?.yesterday || null;
-  const lastWeek = history?.lastWeek || null;
+  const yesterday = historyWithLite(history?.yesterday || null, realtime?.liteYesterday);
+  const lastWeek = historyWithLite(history?.lastWeek || null, realtime?.liteLastWeek);
 
   return (
     <div className="mb-4">

@@ -107,10 +107,19 @@ export function buildTop25DetailSql(windowStr, opts = {}) {
   `;
 }
 
+/** Lite 游戏下载小时汇总表（SQLite，一行一个已入库小时） */
+export const LITE_HOURLY_TABLE = 'dws_taptap_lite_download_summary_v1_hourly';
+
 /** 今日实时汇总 SQL（SQLite 的 dws_taptap_download_v2_hourly，聚合当天已入库小时；负增量按 0 计） */
 export function buildTodayRealtimeSummarySql(ref = new Date()) {
   const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const today = fmt(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate()));
+  const dayOffset = (n) => fmt(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - n));
+  // Lite 下载数按天从小时表汇总（同一天多条小时记录求和，负值按 0 计）
+  const liteDay = (day) =>
+    `(SELECT SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END)
+      FROM ${LITE_HOURLY_TABLE}
+      WHERE substr(crawled_at, 1, 10) = '${day}')`;
   // 与「追踪游戏下载趋势」同口径：走 v2 小时表明细，负增量按 0 计，
   // 避免单条负值把今日合计拉低（summary 表已被脏数据聚合进去，不用它）
   const sumPositive = (col) => `SUM(CASE WHEN ${col} > 0 THEN ${col} ELSE 0 END)`;
@@ -122,7 +131,10 @@ export function buildTodayRealtimeSummarySql(ref = new Date()) {
       ${sumPositive('app_download_count')} AS app_download_count,
       ${sumPositive('pc_download_count')} AS pc_download_count,
       ${sumType(1)} AS mini_download_count,
-      ${sumType(2)} AS tmk_download_count
+      ${sumType(2)} AS tmk_download_count,
+      ${liteDay(today)} AS lite_download_count,
+      ${liteDay(dayOffset(1))} AS lite_yesterday_download_count,
+      ${liteDay(dayOffset(7))} AS lite_lastweek_download_count
     FROM dws_taptap_download_v2_hourly
     WHERE crawled_at >= '${today} 00'
       AND crawled_at <= '${today} 23'
