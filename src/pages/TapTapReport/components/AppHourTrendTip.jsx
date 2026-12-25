@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import LineChart from '../../../components/charts/LineChart';
 import { useSqlQuery } from '../queries';
-import { buildAppHourTrendSql } from '../sql';
+import { buildAppHourTrendSql, buildLiteAppHourTrendSql } from '../sql';
 import { formatNumber } from '../../../utils/formatters';
 
 /** 弹框宽度（视口不够时自动收窄） */
@@ -12,6 +12,7 @@ const METRIC_COLORS = {
   app_download_count: '#7A8B99',
   pc_download_count: '#9CAF9F',
   download_count: '#8FA3B0',
+  lite: '#7FA8A0',
 };
 
 /** SQL 行 → { categories, series } */
@@ -33,16 +34,18 @@ function transformHourTrend(rows) {
  * @param {string} metric 取值列 app_download_count / pc_download_count / download_count
  * @param {string} metricLabel 指标名（弹框副标题用，如「APP下载数」）
  * @param {string} day 统计窗口对应的日期，形如 2026-11-07
+ * @param {'v2'|'lite'} [dataSource] v2 = dws_taptap_download_v2_hourly（默认）；lite = dws_taptap_lite_download_v1_hourly
  */
-export default function AppHourTrendTip({ appId, appName, metric = 'download_count', metricLabel = '下载数', day }) {
+export default function AppHourTrendTip({ appId, appName, metric = 'download_count', metricLabel = '下载数', day, dataSource = 'v2' }) {
   const [pos, setPos] = useState(null);
   // 首次悬停才拉数据，避免一次渲染几十个请求
   const [enabled, setEnabled] = useState(false);
+  const isLite = dataSource === 'lite';
 
   const trendQuery = useSqlQuery(
-    `taptap-app-hour-trend-${appId}-${day}-${metric}`,
-    () => buildAppHourTrendSql(appId, day, metric),
-    [appId, day, metric],
+    `taptap-app-hour-trend-${dataSource}-${appId}-${day}-${metric}`,
+    () => (isLite ? buildLiteAppHourTrendSql(appId, day) : buildAppHourTrendSql(appId, day, metric)),
+    [appId, day, metric, dataSource],
     transformHourTrend,
     { enabled }
   );
@@ -65,7 +68,8 @@ export default function AppHourTrendTip({ appId, appName, metric = 'download_cou
   const categories = trendQuery.data?.categories || [];
   const values = trendQuery.data?.values || [];
   const total = values.reduce((a, b) => a + (Number(b) || 0), 0);
-  const color = METRIC_COLORS[metric] || METRIC_COLORS.download_count;
+  const color = METRIC_COLORS[isLite ? 'lite' : metric] || METRIC_COLORS.download_count;
+  const tableName = isLite ? 'dws_taptap_lite_download_v1_hourly' : 'dws_taptap_download_v2_hourly';
 
   return (
     <span
@@ -109,7 +113,7 @@ export default function AppHourTrendTip({ appId, appName, metric = 'download_cou
             </span>
           </div>
           <div className="text-muted mb-1" style={{ fontSize: 11 }}>
-            APPID {appId} · 当日按小时趋势（dws_taptap_download_v2_hourly）
+            APPID {appId} · 当日按小时趋势（{tableName}）
           </div>
           {trendQuery.isLoading ? (
             <div className="text-muted" style={{ fontSize: 12, padding: '24px 0', textAlign: 'center' }}>

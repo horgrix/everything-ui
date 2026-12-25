@@ -36,7 +36,7 @@ export function buildAggregateSql() {
         crawled_at,
         0, 0, 0,
         ${liteSum} AS lite
-      FROM ${LITE_HOURLY_TABLE}
+      FROM ${LITE_DETAIL_TABLE}
       WHERE crawled_at >= '${dateStr}'
       GROUP BY crawled_at
     )
@@ -127,6 +127,9 @@ export function buildTop25DetailSql(windowStr, opts = {}) {
   `;
 }
 
+/** Lite 游戏下载明细小时表（SQLite，一行一个游戏；无标签/类型/平台列） */
+export const LITE_DETAIL_TABLE = 'dws_taptap_lite_download_v1_hourly';
+
 /** Lite 游戏下载小时汇总表（SQLite，一行一个已入库小时） */
 export const LITE_HOURLY_TABLE = 'dws_taptap_lite_download_summary_v1_hourly';
 
@@ -182,6 +185,55 @@ export function buildDaySummarySql(ref = new Date()) {
     WHERE crawled_at IN ('${dayOffset(1)}', '${dayOffset(7)}')
     GROUP BY crawled_at
     ORDER BY crawled_at DESC
+  `;
+}
+
+/** Lite 游戏分布（窗口内按游戏汇总下载数，降序）——饼图取 Top N + 其他 */
+export function buildLiteDistributionSql(windowStr) {
+  return `
+    SELECT
+      app_id,
+      MAX(app_name) AS app_name,
+      SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END) AS download_count
+    FROM ${LITE_DETAIL_TABLE}
+    WHERE crawled_at = '${windowStr}'
+    GROUP BY app_id
+    ORDER BY download_count DESC
+  `;
+}
+
+/** Lite 游戏下载 TopN 明细（窗口时点按游戏汇总，只要当日有下载的） */
+export function buildLiteTop25Sql(windowStr, limit = 25) {
+  const sum = `SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END)`;
+  return `
+    SELECT
+      app_id,
+      MAX(app_name) AS app_name,
+      MAX(icon) AS icon,
+      MAX(total_download_count) AS total_download_count,
+      ${sum} AS download_count,
+      MAX(crawled_at) AS crawled_at
+    FROM ${LITE_DETAIL_TABLE}
+    WHERE crawled_at = '${windowStr}'
+    GROUP BY app_id
+    HAVING ${sum} > 0
+    ORDER BY download_count DESC
+    LIMIT ${limit}
+  `;
+}
+
+/** Lite 游戏某日按小时的下载趋势（明细表趋势图标用） */
+export function buildLiteAppHourTrendSql(appId, day) {
+  const id = String(appId ?? '').trim();
+  if (!/^\d+$/.test(id)) return `SELECT crawled_at, 0 as value FROM ${LITE_DETAIL_TABLE} WHERE 1 = 0`;
+  return `
+    SELECT crawled_at, SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END) AS value
+    FROM ${LITE_DETAIL_TABLE}
+    WHERE app_id = ${id}
+      AND crawled_at >= '${day} 00'
+      AND crawled_at <= '${day} 23'
+    GROUP BY crawled_at
+    ORDER BY crawled_at
   `;
 }
 

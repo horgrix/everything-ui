@@ -9,6 +9,8 @@ export const TOP25_DETAIL_TABLES = {
   platform: { title: '下载Top25明细(平台)', limit: 25, referDriven: true, withPlatform: true, rankWidth: '5%' },
   // 小游戏版：按饼图选中的 distribution_type 查 Top25（1=独立小游戏、2=Maker小游戏；全部则两类都查）
   gameType: { title: '下载Top25明细(小游戏)', limit: 25, typeDriven: true, withType: true, rankWidth: '5%' },
+  // Lite 版：dws_taptap_lite_download_v1_hourly，表里没有标签 / 类型 / 平台列
+  lite: { title: '下载Top25明细(Lite游戏)', limit: 25, withTags: false, rankWidth: '5%' },
 };
 
 /** OneSearch 线索查询路由（站内相对路径，开发/生产都指向当前站点，用 APPID 拼接 q 参数） */
@@ -31,16 +33,18 @@ export function rowMeta(r, gameMap) {
 
 export const TOP25_DETAIL_COLUMNS = (
   gameMap,
-  { withOneSearch = false, withPlatform = false, withType = false, trend = null } = {}
+  { withOneSearch = false, withPlatform = false, withType = false, withTags = true, trend = null } = {}
 ) => {
   // 列宽分摊（rank 列宽由调用方传入）：带趋势列后重新分配
   const W = withType
     ? { appId: '8%', tags: '20%', extra: '12%', name: '19%', total: '10%', count: '10%', trend: '6%', search: '10%' }
     : withPlatform
       ? { appId: '8%', tags: '21%', extra: '8%', name: '20%', total: '10%', count: '10%', trend: '6%', search: '9%' }
-      : withOneSearch
-        ? { appId: '12%', tags: '15%', name: '26%', total: '10%', count: '14%', trend: '6%', search: '15%' }
-        : { appId: '14%', tags: '20%', name: '32%', total: '10%', count: '18%', trend: '6%' };
+      : !withTags
+        ? { appId: '13%', name: '33%', total: '12%', count: '14%', trend: '8%', search: '15%' }
+        : withOneSearch
+          ? { appId: '12%', tags: '15%', name: '26%', total: '10%', count: '14%', trend: '6%', search: '15%' }
+          : { appId: '14%', tags: '20%', name: '32%', total: '10%', count: '18%', trend: '6%' };
 
   return [
     {
@@ -60,9 +64,11 @@ export const TOP25_DETAIL_COLUMNS = (
         </a>
       ),
     },
-    {
-      header: '标签',
-      width: W.tags,
+    ...(withTags
+      ? [
+          {
+            header: '标签',
+            width: W.tags,
       accessor: (r) => rowMeta(r, gameMap).tags.join(' '),
       render: (r) => {
         const tags = rowMeta(r, gameMap).tags;
@@ -80,8 +86,10 @@ export const TOP25_DETAIL_COLUMNS = (
             ))}
           </div>
         );
-      },
-    },
+            },
+          },
+        ]
+      : []),
     ...(withPlatform
       ? [
           {
@@ -182,6 +190,7 @@ export const TOP25_DETAIL_COLUMNS = (
                 metric={trend.metric}
                 metricLabel={trend.label}
                 day={trend.day}
+                dataSource={trend.dataSource}
               />
             ),
           },

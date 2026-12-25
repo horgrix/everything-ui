@@ -6,8 +6,8 @@ import { TOP25_DETAIL_COLUMNS, TOP25_DETAIL_TABLES } from './columns';
 
 /**
  * 一行：左 35% 分布饼图（带筛选胶囊、点扇区联动）、右 65% 对应明细表
- * @param {string} distKey platform | gameType（分布口径）
- * @param {string} tableKey platform | gameType（明细表配置 key）
+ * @param {string} distKey platform | gameType | lite（分布口径）
+ * @param {string} tableKey platform | gameType | lite（明细表配置 key）
  * @param {Object} dist 分布数据 { title, series, labels, totalLabel, totalValue, loading, error }
  * @param {Object} filter { selected, setSelected, options, strokeColors }
  * @param {Array} rows 明细行
@@ -33,28 +33,30 @@ export default function DistributionRow({
           body
           bodyClassName="d-flex flex-column align-items-center justify-content-center"
           actions={
-            <div className="d-flex align-items-center gap-1 flex-wrap">
-              <span className="text-muted" style={{ fontSize: 11 }}>明细筛选</span>
-              <button
-                type="button"
-                className={`btn btn-sm ${filter.selected == null ? 'btn-primary' : 'btn-outline-secondary'}`}
-                style={{ fontSize: 11, padding: '1px 8px' }}
-                onClick={() => filter.setSelected(null)}
-              >
-                全部
-              </button>
-              {filter.options.map((opt) => (
+            filter?.options?.length ? (
+              <div className="d-flex align-items-center gap-1 flex-wrap">
+                <span className="text-muted" style={{ fontSize: 11 }}>明细筛选</span>
                 <button
-                  key={opt.value}
                   type="button"
-                  className={`btn btn-sm ${filter.selected === opt.value ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  className={`btn btn-sm ${filter.selected == null ? 'btn-primary' : 'btn-outline-secondary'}`}
                   style={{ fontSize: 11, padding: '1px 8px' }}
-                  onClick={() => filter.setSelected(opt.value)}
+                  onClick={() => filter.setSelected(null)}
                 >
-                  {opt.label}
+                  全部
                 </button>
-              ))}
-            </div>
+                {filter.options.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`btn btn-sm ${filter.selected === opt.value ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    style={{ fontSize: 11, padding: '1px 8px' }}
+                    onClick={() => filter.setSelected(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            ) : null
           }
         >
           <PieChart
@@ -64,15 +66,16 @@ export default function DistributionRow({
             error={dist?.error}
             height={300}
             donut
-            // 小游戏的扇区名较长，标签只显示百分比，名称交给图例，避免压住圆心「小游戏数」
-            percentOnly={distKey === 'gameType'}
+            // 小游戏 / Lite 的扇区名较长，标签只显示百分比，名称交给图例，避免压住圆心
+            percentOnly={distKey !== 'platform'}
             colors={DISTRIBUTION_COLORS}
-            sliceStrokeColors={filter.strokeColors}
-            sliceStrokeWidth={filter.selected != null ? 2.5 : 1}
+            sliceStrokeColors={filter?.strokeColors || null}
+            sliceStrokeWidth={filter?.selected != null ? 2.5 : 1}
             legendOverrides={{ horizontalAlign: 'center' }}
             totalLabel={dist?.totalLabel}
             totalValue={dist?.totalValue}
             onDataClick={({ label }) => {
+              if (!filter?.options?.length) return;
               const value = labelToFilterValue(distKey, label);
               if (value == null) return;
               // 再点一次已选中的扇区即取消筛选（回到全部）
@@ -91,6 +94,7 @@ export default function DistributionRow({
               withOneSearch: true,
               withPlatform: !!table.withPlatform,
               withType: !!table.withType,
+              withTags: table.withTags !== false,
               trend,
             })}
             tableClassName="top25-table"

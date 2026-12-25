@@ -9,6 +9,8 @@ import {
   buildTodayRealtimeSummarySql,
   buildDaySummarySql,
   buildDistributionByWindowSql,
+  buildLiteDistributionSql,
+  buildLiteTop25Sql,
   buildNewestDateSql,
   HOURLY_TABLE,
 } from './sql';
@@ -17,6 +19,8 @@ import {
   transformTodayRealtime,
   transformDaySummary,
   transformDistributionByWindow,
+  transformLiteDistribution,
+  transformTop25Detail,
   transformNewestDate,
 } from './transforms';
 import { useSqlQuery, useSqlQueryV09 } from './queries';
@@ -70,12 +74,31 @@ export default function DownloadStats() {
     }),
   };
 
+  // Lite 游戏：分布饼图 + Top25 明细（dws_taptap_lite_download_v1_hourly）
+  const liteDistributionQuery = useSqlQuery(
+    'taptap-lite-distribution',
+    () => buildLiteDistributionSql(selectedWindow),
+    [selectedWindow],
+    transformLiteDistribution,
+    { enabled: true }
+  );
+  const liteTop25Query = useSqlQuery(
+    'taptap-lite-top25',
+    () => buildLiteTop25Sql(selectedWindow, TOP25_DETAIL_TABLES.lite.limit),
+    [selectedWindow],
+    transformTop25Detail,
+    { enabled: true, placeholderData: (prev) => prev }
+  );
+
   // 明细按饼图选中项过滤（Top50 已在 SQL 里各取，这里只做客户端筛选）
   // 平台明细由 SQL 按饼图选中平台取 Top25，这里不再做客户端筛选
   const platformRows = top25DetailQueries.platform.data?.rows || [];
 
   // 小游戏表明细由 SQL 按饼图选中类型取 Top25，这里不再做客户端筛选
   const gameTypeRows = top25DetailQueries.gameType.data?.rows || [];
+
+  // Lite 表明细（Top25）
+  const liteRows = liteTop25Query.data?.rows || [];
 
   // 选中扇区加深色描边（其余留白缝），首屏就能看出默认选中了哪一项
   const platformLabels = distributionByWindowQuery.data?.platform?.labels || [];
@@ -101,6 +124,8 @@ export default function DownloadStats() {
   const distFilters = {
     platform: { selected: platformFilter, setSelected: setPlatformFilter, options: PLATFORM_FILTER_OPTIONS, strokeColors: platformStrokeColors },
     gameType: { selected: typeFilter, setSelected: setTypeFilter, options: TYPE_FILTER_OPTIONS, strokeColors: gameTypeStrokeColors },
+    // Lite 表无类型/平台维度，不做扇区筛选
+    lite: { selected: null, setSelected: () => {}, options: [], strokeColors: null },
   };
 
   // 数据最新时间加载后，小时选项的统计窗口默认值同步到最新数据时间，避免数据更新期间空白
@@ -178,13 +203,17 @@ export default function DownloadStats() {
         </div>
       </div>
 
-      {/* 分布饼图 + TopN 明细：两两一行（平台｜平台明细、小游戏｜小游戏明细） */}
+      {/* 分布饼图 + TopN 明细：两两一行（平台｜平台明细、小游戏｜小游戏明细、Lite游戏｜Lite游戏明细） */}
       {[
         ['platform', 'platform'],
         ['gameType', 'gameType'],
+        ['lite', 'lite'],
       ].map(([distKey, tableKey]) => {
         const distChart = DISTRIBUTION_CHARTS.find((c) => c.key === distKey);
-        const distData = distributionByWindowQuery.data?.[distKey];
+        const isLite = distKey === 'lite';
+        const distData = isLite
+          ? liteDistributionQuery.data?.lite
+          : distributionByWindowQuery.data?.[distKey];
         return (
           <DistributionRow
             key={`${distKey}-${tableKey}`}
@@ -196,11 +225,11 @@ export default function DownloadStats() {
               labels: distData?.labels,
               totalLabel: distData?.totalLabel,
               totalValue: distData?.totalValue,
-              loading: distributionByWindowQuery.isLoading,
-              error: distributionByWindowQuery.error?.message,
+              loading: isLite ? liteDistributionQuery.isLoading : distributionByWindowQuery.isLoading,
+              error: isLite ? liteDistributionQuery.error?.message : distributionByWindowQuery.error?.message,
             }}
             filter={distFilters[distKey]}
-            rows={tableKey === 'gameType' ? gameTypeRows : platformRows}
+            rows={isLite ? liteRows : tableKey === 'gameType' ? gameTypeRows : platformRows}
             trend={{
               metric:
                 tableKey === 'platform'
@@ -211,14 +240,17 @@ export default function DownloadStats() {
                       : 'download_count'
                   : 'download_count',
               label:
-                tableKey === 'platform'
-                  ? platformFilter === 'pc'
-                    ? 'PC下载数'
-                    : platformFilter === 'app'
-                      ? 'APP下载数'
-                      : '总下载数'
-                  : '小游戏下载数',
+                isLite
+                  ? 'Lite下载数'
+                  : tableKey === 'platform'
+                    ? platformFilter === 'pc'
+                      ? 'PC下载数'
+                      : platformFilter === 'app'
+                        ? 'APP下载数'
+                        : '总下载数'
+                    : '小游戏下载数',
               day: String(selectedWindow || '').slice(0, 10),
+              dataSource: isLite ? 'lite' : 'v2',
             }}
             updateLabel={windowUpdateLabel}
           />

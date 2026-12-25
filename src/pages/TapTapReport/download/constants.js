@@ -22,10 +22,11 @@ export const MONTHLY_BREAKDOWN_COLORS = {
   gameType: ['#8FA3B0', '#9B93A8'],
 };
 
-/** 追踪的游戏分布拆分图（平台 / 小游戏）配置 */
+/** 追踪的游戏分布拆分图（平台 / 小游戏 / Lite游戏）配置 */
 export const DISTRIBUTION_CHARTS = [
   { key: 'platform', title: '追踪的游戏分布(平台)' },
   { key: 'gameType', title: '追踪的游戏分布(小游戏)' },
+  { key: 'lite', title: '追踪的游戏分布(Lite游戏)' },
 ];
 
 /** 分布饼图扇区：按色库循环 */
