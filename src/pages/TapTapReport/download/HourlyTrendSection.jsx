@@ -5,7 +5,7 @@ import { formatNumber, formatCompactNumber } from '../../../utils/formatters';
 
 /**
  * 追踪游戏下载趋势(游戏类型) — 近 24 小时增量堆叠柱
- * 三个系列：商业游戏 / 独立小游戏 / Maker小游戏（数据源 dws_taptap_download_summary_hourly）
+ * 四个系列：商业游戏 / 独立小游戏 / Maker小游戏（dws_taptap_download_v2_hourly）/ Lite游戏（dws_taptap_lite_download_v1_hourly）
  *
  * 柱子可点击：点某一根 → 把下面「下载Top25明细查询条件」的统计窗口切到该小时，
  * 分布饼图与 Top25 明细随窗口一起刷新。
@@ -40,7 +40,7 @@ export default function HourlyTrendSection({ data, loading, error, updateLabel, 
           stacked
           totalLabels
           columnWidth="45%"
-          colors={['#8FA3B0', '#B08B8B', '#9B93A8']}
+          colors={['#8FA3B0', '#B08B8B', '#9B93A8', '#7FA8A0']}
           tooltipCustom={tooltipCustom}
           xaxisOverrides={data?.categories ? { type: 'category', categories: data.categories, labels: { rotate: -45 } } : {}}
           yaxisOverrides={{ title: { text: '增量下载数' }, labels: { formatter: (v) => formatCompactNumber(v) } }}

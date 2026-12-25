@@ -5,23 +5,43 @@ import { HOURLY_TABLE, HOURLY_META_COLS } from './shared';
  * 下载统计相关 SQL（v2 小时表明细 / 日表昨日与上周同日汇总 / 分布 / Top 明细）
  */
 
-/** 近 24 小时增量（堆叠面积：商业 / 独立小游戏 / Maker小游戏），数据源 dws_taptap_download_summary_hourly */
+/** 近 24 小时增量（堆叠柱：商业 / 独立小游戏 / Maker小游戏 / Lite游戏）
+ * - 商业 / 独立 / Maker：dws_taptap_download_v2_hourly（按 distribution_type）
+ * - Lite：dws_taptap_lite_download_v1_hourly（按小时汇总 download_count）
+ * 两边小时并集，负增量视为脏数据按 0 计（避免单条负值把整小时 SUM 拉成负数、又被 HAVING 过滤掉） */
 export function buildAggregateSql() {
   const dateStr = recentHoursWhere(24);
-  // 直接按分销类型从 v2 小时表聚合：负增量视为脏数据按 0 计，
-  // 避免单条负值把整小时的 SUM 拉成负数、又被 HAVING 过滤掉（表现为「取不到最新数据」）
   const sum = (type) =>
     `SUM(CASE WHEN distribution_type = ${type} AND download_count > 0 THEN download_count ELSE 0 END)`;
+  const liteSum = `SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END)`;
   return `
     SELECT
       crawled_at,
-      ${sum(0)} as biz_download_count,
-      ${sum(1)} as mini_download_count,
-      ${sum(2)} as tmk_download_count
-    FROM ${HOURLY_TABLE}
-    WHERE crawled_at >= '${dateStr}'
+      SUM(biz) AS biz_download_count,
+      SUM(mini) AS mini_download_count,
+      SUM(tmk) AS tmk_download_count,
+      SUM(lite) AS lite_download_count
+    FROM (
+      SELECT
+        crawled_at,
+        ${sum(0)} AS biz,
+        ${sum(1)} AS mini,
+        ${sum(2)} AS tmk,
+        0 AS lite
+      FROM ${HOURLY_TABLE}
+      WHERE crawled_at >= '${dateStr}'
+      GROUP BY crawled_at
+      UNION ALL
+      SELECT
+        crawled_at,
+        0, 0, 0,
+        ${liteSum} AS lite
+      FROM ${LITE_HOURLY_TABLE}
+      WHERE crawled_at >= '${dateStr}'
+      GROUP BY crawled_at
+    )
     GROUP BY crawled_at
-    HAVING ${sum(0)} + ${sum(1)} + ${sum(2)} > 0
+    HAVING SUM(biz) + SUM(mini) + SUM(tmk) + SUM(lite) > 0
     ORDER BY crawled_at
   `;
 }
