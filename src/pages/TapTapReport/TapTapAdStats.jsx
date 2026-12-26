@@ -263,9 +263,9 @@ const LITE_AD_COLUMNS = [
     width: '24%',
     accessor: (r) => r.appName,
     render: (r) => (
-      <span className="d-inline-flex align-items-center gap-2" title={r.appName || undefined} style={{ whiteSpace: 'nowrap' }}>
+      <span className="d-inline-flex align-items-center gap-2" title={r.appName || undefined} style={{ minWidth: 0 }}>
         {r.appId !== '-' && <GameIcon src={r.icon} size={20} alt={r.appName ? `${r.appName} 图标` : ''} />}
-        <span className="fw-semibold">{truncateName(r.appName)}</span>
+        <span className="fw-semibold" style={{ whiteSpace: 'normal', lineHeight: 1.3 }}>{r.appName || '-'}</span>
       </span>
     ),
   },
