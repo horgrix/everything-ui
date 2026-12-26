@@ -219,6 +219,21 @@ const GAME_TOP_COLUMNS = [
  */
 const LITE_AD_COLUMNS = [
   {
+    header: '游戏类型',
+    align: 'center',
+    width: '8%',
+    accessor: (r) => r.gameType || '',
+    help: 'Lite 明细全部归为「Lite游戏」（数据源无 distribution_type 列）',
+    render: (r) =>
+      r.appId === '-' ? (
+        <span className="text-muted">-</span>
+      ) : (
+        <span className="badge" style={{ backgroundColor: '#2C7A6B', color: '#fff', fontWeight: 500 }}>
+          {r.gameType}
+        </span>
+      ),
+  },
+  {
     header: 'APPID',
     width: '10%',
     accessor: (r) => r.appId,
@@ -240,7 +255,7 @@ const LITE_AD_COLUMNS = [
   },
   {
     header: '游戏名称',
-    width: '30%',
+    width: '26%',
     accessor: (r) => r.appName,
     render: (r) => (
       <span className="d-inline-flex align-items-center gap-2" title={r.appName || undefined} style={{ whiteSpace: 'nowrap' }}>
@@ -251,7 +266,7 @@ const LITE_AD_COLUMNS = [
   },
   {
     header: '标签',
-    width: '25%',
+    width: '22%',
     accessor: (r) => r.tags.join(' '),
     render: (r) => (
       <div className="d-flex flex-wrap gap-1">
@@ -265,7 +280,7 @@ const LITE_AD_COLUMNS = [
   {
     header: '广告曝光',
     align: 'center',
-    width: '12%',
+    width: '11%',
     accessor: (r) => r.adViews,
     help: 'Lite 广告曝光次数（dws_taptap_lite_ad_landing_v1_daily.ad_views）；点表头可按数值排序',
     render: (r) => (
@@ -497,6 +512,7 @@ export default function TapTapAdStats() {
     const totalViews = list.reduce((sum, r) => sum + (Number(r.adViews) || 0), 0);
     return list.map((r) => ({
       ...r,
+      gameType: 'Lite游戏',
       share: totalViews > 0 ? (r.adViews / totalViews) * 100 : null,
     }));
   }, [liteAdDetailQuery.data]);
