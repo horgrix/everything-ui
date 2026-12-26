@@ -23,7 +23,13 @@ const SERIES = [
  * @param {{app:number[],pc:number[],kw:number[]}} trend 00 时 → 当前小时
  * @param {string[]} labels x 轴标签（'00'…'HH'）
  */
-export default function GameChannelTrendTip({ appName, trend, labels }) {
+export default function GameChannelTrendTip({
+  appName,
+  trend,
+  labels,
+  seriesDefs = SERIES,
+  subtitle = 'APP首页、PC首页、APP搜索关键词三渠道逐小时广告命中数（原始小时抓取表）',
+}) {
   const [pos, setPos] = useState(null);
 
   const handleEnter = (e) => {
@@ -41,9 +47,10 @@ export default function GameChannelTrendTip({ appName, trend, labels }) {
     );
   };
 
-  const values = trend || { app: [], pc: [], kw: [] };
-  const series = SERIES.map((s) => ({ name: s.name, type: 'line', data: values[s.key] || [] }));
+  const values = trend || {};
+  const series = seriesDefs.map((s) => ({ name: s.name, type: 'line', data: values[s.key] || [] }));
   const total = (key) => (values[key] || []).reduce((a, b) => a + (Number(b) || 0), 0);
+  const grandTotal = seriesDefs.reduce((a, s) => a + total(s.key), 0);
 
   return (
     <span
@@ -75,17 +82,17 @@ export default function GameChannelTrendTip({ appName, trend, labels }) {
           <div className="d-flex align-items-center justify-content-between mb-1">
             <span className="fw-semibold" style={{ fontSize: 12 }}>{appName || '详细趋势'} · 今日</span>
             <span className="text-muted" style={{ fontSize: 11 }}>
-              合计 {formatNumber(total('app') + total('pc') + total('kw'))}
+              合计 {formatNumber(grandTotal)}
             </span>
           </div>
           <div className="text-muted mb-1" style={{ fontSize: 11 }}>
-            APP首页、PC首页、APP搜索关键词三渠道逐小时广告命中数（原始小时抓取表）
+            {subtitle}
           </div>
           <MixedChart
             series={series}
             height={200}
             toolbar={false}
-            colors={SERIES.map((s) => s.color)}
+            colors={seriesDefs.map((s) => s.color)}
             strokeWidths={[3, 3, 3]}
             markers={{ size: 4, hover: { size: 8 } }}
             fill={{ opacity: 1 }}

@@ -119,6 +119,25 @@ export function transformAdTodayHourlyTrend(rows, ref) {
   return { labels, byApp };
 }
 
+/**
+ * Lite 今日逐小时广告趋势 → { labels, byApp: { [appId]: { lite: [] } } }
+ * labels 为 00~当前小时；某小时没有命中记为 0。
+ */
+export function transformAdLiteTodayHourlyTrend(rows, ref) {
+  const base = ref instanceof Date ? ref : new Date();
+  const lastHour = base.getHours();
+  const labels = Array.from({ length: lastHour + 1 }, (_, i) => String(i).padStart(2, '0'));
+  const byApp = {};
+  (rows || []).forEach((r) => {
+    const appId = r.app_id;
+    const hour = Number(r.hh);
+    if (appId == null || !Number.isFinite(hour) || hour < 0 || hour > lastHour) return;
+    const bucket = (byApp[appId] = byApp[appId] || { lite: Array(labels.length).fill(0) });
+    bucket.lite[hour] = Number(r.hits) || 0;
+  });
+  return { labels, byApp };
+}
+
 /** 今日行动量（下载 / 预约）→ { [appId]: { downloads, reserves } } */
 export function transformAppTodayAction(rows) {
   const byApp = {};

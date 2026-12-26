@@ -10,6 +10,7 @@ import {
   buildAdTodaySummarySql,
   buildAdTodayDetailSql,
   buildAdLiteTodayDetailSql,
+  buildAdLiteTodayHourlyTrendSql,
   buildAdTodayHourlyTrendSql,
   buildAppTodayActionSql,
   buildAppReleasedSql,
@@ -20,6 +21,7 @@ import {
 import {
   transformAdGameWeeklyTop,
   transformLiteAdTodayDetail,
+  transformAdLiteTodayHourlyTrend,
   transformAdExposureToday,
   transformAdTodayHourlyTrend,
   transformAppTodayAction,
@@ -213,6 +215,9 @@ const GAME_TOP_COLUMNS = [
   },
 ];
 
+/** Lite 广告详细趋势的系列定义（单系列） */
+const LITE_AD_TREND_SERIES = [{ key: 'lite', name: 'Lite广告', color: '#2C7A6B' }];
+
 /**
  * 【广告大盘】Lite今日广告曝光明细列配置
  * 表里只有 ad_views（商业 AD 曝光）与 tags（JSON 数组），无游戏类型 / 资源互换列。
@@ -255,7 +260,7 @@ const LITE_AD_COLUMNS = [
   },
   {
     header: '游戏名称',
-    width: '26%',
+    width: '24%',
     accessor: (r) => r.appName,
     render: (r) => (
       <span className="d-inline-flex align-items-center gap-2" title={r.appName || undefined} style={{ whiteSpace: 'nowrap' }}>
@@ -266,7 +271,7 @@ const LITE_AD_COLUMNS = [
   },
   {
     header: '标签',
-    width: '22%',
+    width: '19%',
     accessor: (r) => r.tags.join(' '),
     render: (r) => (
       <div className="d-flex flex-wrap gap-1">
@@ -288,9 +293,27 @@ const LITE_AD_COLUMNS = [
     ),
   },
   {
+    header: '详细趋势',
+    align: 'center',
+    width: '6%',
+    help: '今日逐小时 Lite 广告命中数折线（原始小时抓取表 taptap_lite_ad_landing_ios_v1_hourly）',
+    render: (r) =>
+      r.hourlyTrend ? (
+        <GameChannelTrendTip
+          appName={r.appName}
+          trend={r.hourlyTrend}
+          labels={r.hourlyLabels}
+          seriesDefs={LITE_AD_TREND_SERIES}
+          subtitle="Lite 广告逐小时命中数（taptap_lite_ad_landing_ios_v1_hourly）"
+        />
+      ) : (
+        <span className="text-muted">-</span>
+      ),
+  },
+  {
     header: '广告贡献度',
     align: 'center',
-    width: '12%',
+    width: '11%',
     help: '广告贡献度 = 本游戏今日 Lite 广告曝光 / 全站今日 Lite 广告曝光（按今日明细行合计）',
     render: (r) => <PercentBar value={r.share} color="#8FA3B0" />,
   },
@@ -411,6 +434,14 @@ export default function TapTapAdStats() {
     transformLiteAdTodayDetail,
     { enabled: true, staleTime: 60 * 1000 },
   );
+  // Lite 详细趋势：今日逐小时 Lite 广告命中数（SQLite 原始小时表）
+  const liteAdHourlyTrendQuery = useSqlQuery(
+    'taptap-ad-lite-today-hourly-trend',
+    buildAdLiteTodayHourlyTrendSql,
+    [],
+    transformAdLiteTodayHourlyTrend,
+    { enabled: true, staleTime: 60 * 1000 },
+  );
   // 详细趋势：今日逐小时三渠道广告命中数（SQLite 原始小时表）
   const todayHourlyTrendQuery = useSqlQuery(
     'taptap-ad-today-hourly-trend',
@@ -506,16 +537,21 @@ export default function TapTapAdStats() {
     };
   }, [gameRows]);
 
-  /** Lite 广告明细行（补广告贡献度）+ 汇总行 */
+  /** Lite 广告明细行（补广告贡献度 + 逐小时趋势）+ 汇总行 */
   const liteAdRows = useMemo(() => {
     const list = liteAdDetailQuery.data || [];
+    const hourly = liteAdHourlyTrendQuery.data;
+    const hourlyByApp = hourly?.byApp || {};
+    const hourlyLabels = hourly?.labels || [];
     const totalViews = list.reduce((sum, r) => sum + (Number(r.adViews) || 0), 0);
     return list.map((r) => ({
       ...r,
       gameType: 'Lite游戏',
+      hourlyTrend: hourlyByApp[r.appId] || null,
+      hourlyLabels,
       share: totalViews > 0 ? (r.adViews / totalViews) * 100 : null,
     }));
-  }, [liteAdDetailQuery.data]);
+  }, [liteAdDetailQuery.data, liteAdHourlyTrendQuery.data]);
 
   const liteAdTotalRow = useMemo(() => {
     if (!liteAdRows.length) return null;

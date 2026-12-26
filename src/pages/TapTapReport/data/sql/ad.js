@@ -170,6 +170,25 @@ export function buildAdLiteTodayDetailSql(ref = new Date()) {
 }
 
 /**
+ * 「今日」Lite 逐小时广告命中数（SQLite taptap_lite_ad_landing_ios_v1_hourly，is_ad='True'）
+ * 每个 (app_id, 小时) 一行，hits = 该小时命中的广告位置数；口径与 dws_taptap_lite_ad_landing_v1_daily.ad_views 一致。
+ */
+export function buildAdLiteTodayHourlyTrendSql(ref = new Date()) {
+  const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const since = `crawled_at >= '${fmt(ref)} 00'`;
+  return `
+    SELECT app_id, substr(crawled_at, 12, 2) AS hh, COUNT(*) AS hits
+    FROM taptap_lite_ad_landing_ios_v1_hourly
+    WHERE ${since}
+      AND is_ad = 'True'
+      AND app_id IS NOT NULL AND app_id > 0
+    GROUP BY app_id, hh
+    ORDER BY app_id, hh
+    LIMIT 2000
+  `;
+}
+
+/**
  * 「今日」三渠道逐小时广告命中数（SQLite 原始小时抓取表）
  * 口径与「本时段抓到的广告」一致：home = landing 表 is_ad='True' 或 pcebid='pcebid'；
  * kw = search 系列表 is_ad='ad'；pc = pc 两张表 is_ad='True'。
