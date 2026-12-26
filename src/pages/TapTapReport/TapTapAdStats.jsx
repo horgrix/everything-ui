@@ -9,6 +9,7 @@ import { formatNumber } from '../../utils/formatters';
 import {
   buildAdTodaySummarySql,
   buildAdTodayDetailSql,
+  buildAdLiteTodayDetailSql,
   buildAdTodayHourlyTrendSql,
   buildAppTodayActionSql,
   buildAppReleasedSql,
@@ -18,6 +19,7 @@ import {
 } from './sql';
 import {
   transformAdGameWeeklyTop,
+  transformLiteAdTodayDetail,
   transformAdExposureToday,
   transformAdTodayHourlyTrend,
   transformAppTodayAction,
@@ -212,6 +214,96 @@ const GAME_TOP_COLUMNS = [
 ];
 
 /**
+ * 【广告大盘】Lite今日广告曝光明细列配置
+ * 表里只有 ad_views（商业 AD 曝光）与 tags（JSON 数组），无游戏类型 / 资源互换列。
+ */
+const LITE_AD_COLUMNS = [
+  {
+    header: 'APPID',
+    width: '10%',
+    accessor: (r) => r.appId,
+    render: (r) =>
+      r.appId === '-' ? (
+        <span className="text-muted">-</span>
+      ) : (
+        <a
+          href={taptapAppUrl(r.appId)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-decoration-none"
+          style={{ color: '#4361ee' }}
+          title={`在 TapTap 打开 ${r.appName || ''}（APPID ${r.appId}）`}
+        >
+          {r.appId}
+        </a>
+      ),
+  },
+  {
+    header: '游戏名称',
+    width: '30%',
+    accessor: (r) => r.appName,
+    render: (r) => (
+      <span className="d-inline-flex align-items-center gap-2" title={r.appName || undefined} style={{ whiteSpace: 'nowrap' }}>
+        {r.appId !== '-' && <GameIcon src={r.icon} size={20} alt={r.appName ? `${r.appName} 图标` : ''} />}
+        <span className="fw-semibold">{truncateName(r.appName)}</span>
+      </span>
+    ),
+  },
+  {
+    header: '标签',
+    width: '25%',
+    accessor: (r) => r.tags.join(' '),
+    render: (r) => (
+      <div className="d-flex flex-wrap gap-1">
+        {r.tags.length === 0 && <span className="text-muted">-</span>}
+        {r.tags.map((tag, i) => (
+          <span key={`${tag}-${i}`} className="badge" style={{ backgroundColor: APP_AD_TAG_COLORS[`tag${i + 1}`], color: '#fff' }}>{tag}</span>
+        ))}
+      </div>
+    ),
+  },
+  {
+    header: '广告曝光',
+    align: 'center',
+    width: '12%',
+    accessor: (r) => r.adViews,
+    help: 'Lite 广告曝光次数（dws_taptap_lite_ad_landing_v1_daily.ad_views）；点表头可按数值排序',
+    render: (r) => (
+      <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{formatNumber(r.adViews)}</span>
+    ),
+  },
+  {
+    header: '广告贡献度',
+    align: 'center',
+    width: '12%',
+    help: '广告贡献度 = 本游戏今日 Lite 广告曝光 / 全站今日 Lite 广告曝光（按今日明细行合计）',
+    render: (r) => <PercentBar value={r.share} color="#8FA3B0" />,
+  },
+  {
+    header: 'OneSearch',
+    align: 'center',
+    width: '11%',
+    help: '在 OneSearch 中查看该游戏的下载 / 在线 / 投放线索（新窗口打开报告页）',
+    render: (r) =>
+      r.appId === '-' ? (
+        <span className="text-muted">-</span>
+      ) : (
+        <a
+          href={`${ONESEARCH_REPORT_PATH}?q=${r.appId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-decoration-none d-inline-flex align-items-center gap-1"
+          style={{ color: '#4361ee', fontSize: 12, whiteSpace: 'nowrap' }}
+          title={`在 OneSearch 查询 ${r.appId} 的下载 / 在线 / 投放数据`}
+        >
+          <i className="bi bi-search" aria-hidden="true"></i>
+          Search
+        </a>
+      ),
+  },
+];
+
+/**
  * 大盘指标说明（资源位 / 采集频率 / 命中含义）
  * 展示在【广告大盘】日趋势之上，说明曝光与广告数是怎么来的。
  */
@@ -294,6 +386,14 @@ export default function TapTapAdStats() {
     buildAdTodayDetailSql,
     [],
     transformAdGameWeeklyTop,
+    { enabled: true, staleTime: 60 * 1000 },
+  );
+  // 【广告大盘】Lite今日广告曝光明细（SQLite 日表当日行，不设 TopN）
+  const liteAdDetailQuery = useSqlQuery(
+    'taptap-ad-lite-today-detail',
+    buildAdLiteTodayDetailSql,
+    [],
+    transformLiteAdTodayDetail,
     { enabled: true, staleTime: 60 * 1000 },
   );
   // 详细趋势：今日逐小时三渠道广告命中数（SQLite 原始小时表）
@@ -391,6 +491,29 @@ export default function TapTapAdStats() {
     };
   }, [gameRows]);
 
+  /** Lite 广告明细行（补广告贡献度）+ 汇总行 */
+  const liteAdRows = useMemo(() => {
+    const list = liteAdDetailQuery.data || [];
+    const totalViews = list.reduce((sum, r) => sum + (Number(r.adViews) || 0), 0);
+    return list.map((r) => ({
+      ...r,
+      share: totalViews > 0 ? (r.adViews / totalViews) * 100 : null,
+    }));
+  }, [liteAdDetailQuery.data]);
+
+  const liteAdTotalRow = useMemo(() => {
+    if (!liteAdRows.length) return null;
+    const totalViews = liteAdRows.reduce((sum, r) => sum + (Number(r.adViews) || 0), 0);
+    return {
+      appId: '-',
+      appName: '合计',
+      icon: '',
+      tags: [],
+      adViews: totalViews,
+      share: 100,
+    };
+  }, [liteAdRows]);
+
   return (
     <>
       {/* 指标说明：资源位 / 采集频率 / 命中含义 */}
@@ -440,6 +563,31 @@ export default function TapTapAdStats() {
         )}
         {!todayDetailQuery.isLoading && !todayDetailQuery.error && (
           <DataTable rows={gameRows} columns={GAME_TOP_COLUMNS} pageSize={10} totalRow={overviewTotalRow} />
+        )}
+      </div>
+
+      {/* 【广告大盘】Lite今日广告曝光明细（今日全部有曝光的 Lite 游戏，不设 TopN） */}
+      <div className="card border-0 shadow-sm mb-4">
+        <div className="card-header bg-white border-0">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div className="fw-semibold">【广告大盘】Lite今日广告曝光明细</div>
+          </div>
+          <div className="d-flex align-items-center flex-wrap gap-2 mt-1">
+            <span className="text-muted small">
+              按「广告曝光」倒序，列出今日有曝光的全部 Lite 游戏；曝光 = Lite广告曝光(ad_views)
+            </span>
+            <span className="text-muted small">数据范围：今日（{formatDayLabel()}）· 共 {liteAdRows.length} 款</span>
+          </div>
+        </div>
+        {liteAdDetailQuery.isLoading && <div className="card-body text-muted small">加载中…</div>}
+        {liteAdDetailQuery.error && (
+          <div className="card-body text-danger small">
+            <i className="bi bi-exclamation-triangle me-1"></i>
+            {liteAdDetailQuery.error.message}
+          </div>
+        )}
+        {!liteAdDetailQuery.isLoading && !liteAdDetailQuery.error && (
+          <DataTable rows={liteAdRows} columns={LITE_AD_COLUMNS} pageSize={10} totalRow={liteAdTotalRow} />
         )}
       </div>
 

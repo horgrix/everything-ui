@@ -147,6 +147,29 @@ export function buildAdTodayDetailSql(ref = new Date()) {
 }
 
 /**
+ * 「今天广告曝光明细」Lite 版（SQLite 的 dws_taptap_lite_ad_landing_v1_daily 当日行，不设 TopN 限制）
+ * 一行一个 Lite 游戏（按 app_id 去重汇总），按广告曝光 ad_views 倒序；表里只有 ad_views 一个曝光列。
+ */
+export function buildAdLiteTodayDetailSql(ref = new Date()) {
+  const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const today = fmt(ref);
+  return `
+    SELECT
+      app_id,
+      MAX(app_name) AS app_name,
+      MAX(tags) AS tags,
+      MAX(icon) AS icon,
+      SUM(COALESCE(ad_views, 0)) AS ad_views
+    FROM dws_taptap_lite_ad_landing_v1_daily
+    WHERE crawled_at = '${today}'
+    GROUP BY app_id
+    HAVING SUM(COALESCE(ad_views, 0)) > 0
+    ORDER BY ad_views DESC, app_id
+    LIMIT 500
+  `;
+}
+
+/**
  * 「今日」三渠道逐小时广告命中数（SQLite 原始小时抓取表）
  * 口径与「本时段抓到的广告」一致：home = landing 表 is_ad='True' 或 pcebid='pcebid'；
  * kw = search 系列表 is_ad='ad'；pc = pc 两张表 is_ad='True'。

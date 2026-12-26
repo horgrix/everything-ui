@@ -43,6 +43,28 @@ export function transformAdGameWeeklyTop(rows) {
   });
 }
 
+/** Lite 广告今日明细：tags 为 JSON 字符串数组，解析成数组；adViews 转 number */
+export function transformLiteAdTodayDetail(rows) {
+  const parseTags = (raw) => {
+    if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+    if (typeof raw !== 'string' || !raw.trim()) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      // 非 JSON 时按逗号分段兜底
+    }
+    return raw.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+  };
+  return (rows || []).map((r) => ({
+    appId: r.app_id,
+    appName: r.app_name || '',
+    icon: r.icon || '',
+    tags: parseTags(r.tags),
+    adViews: Number(r.ad_views || 0),
+  }));
+}
+
 /** 广告曝光汇总行 → { appHome, appSearch, pcHome, pcSearch }（PC 搜索页未上线，恒 0） */
 function exposureOf(row) {
   if (!row) return null;
