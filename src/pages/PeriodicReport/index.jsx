@@ -252,7 +252,7 @@ export default function PeriodicReport() {
       const dlIdx = list.findIndex((k) => k.key === 'lite_download_total');
       if (dlIdx >= 0) list[dlIdx].gapBefore = true;
       if (adItem) {
-        adItem.gapBefore = true;
+        adItem.gapBefore = false;
         const at = list.findIndex((k) => k.key === 'lite_download_total');
         list.splice(at >= 0 ? at + 1 : list.length, 0, adItem);
       }
