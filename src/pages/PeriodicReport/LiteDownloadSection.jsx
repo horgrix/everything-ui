@@ -5,13 +5,13 @@
  * 表里只有按游戏的 download_count：给「下载总量」「下载游戏数」两个指标，没有分型 / 平台拆分。
  */
 import { Panel, PanelHead, DeltaChip, NoteMark, fmtCompact, fmtFull, fmtDateTime } from './prKit';
-import { DailyTrend } from './Sections';
+import { DailyTrend, RankIcon } from './Sections';
 import { useLiteDownload } from './liteData';
 
 const LITE_META = { color: '#2C7A6B', icon: 'bi-lightning-charge', label: 'TapTap 极速版 下载' };
 
 export default function LiteDownloadSection({ meta, isPartial = false }) {
-  const { summary, daily, error } = useLiteDownload(meta);
+  const { summary, daily, rankItems, rankLoading, rankError, error } = useLiteDownload(meta);
   if (error && !summary) return null;
   if (!summary) return null;
 
@@ -41,8 +41,10 @@ export default function LiteDownloadSection({ meta, isPartial = false }) {
     },
   ];
 
+  const valueText = (v) => (v == null ? '—' : Math.abs(v) < 100000 ? fmtFull(v) : fmtCompact(v));
+
   return (
-    <div className="pr-line-row pr-lite">
+    <div className="pr-line-row">
       <Panel className="pr-line">
         <PanelHead
           color={LITE_META.color}
@@ -88,6 +90,48 @@ export default function LiteDownloadSection({ meta, isPartial = false }) {
         {daily && daily.current?.points?.length > 0 && (
           <DailyTrend line={{ key: 'lite' }} daily={daily} color={LITE_META.color} />
         )}
+      </Panel>
+
+      {/* 右侧：TapTap 极速版下载榜 Top 8 */}
+      <Panel>
+        <div className="pr-rank-head">
+          <span className="pr-panel-icon" style={{ color: LITE_META.color, background: `${LITE_META.color}14` }}>
+            <i className={`bi ${LITE_META.icon}`} />
+          </span>
+          <div>
+            <div className="pr-rank-head-title">极速版下载榜</div>
+            <div className="pr-rank-head-sub">
+              Top {rankItems.length || 8} · 共 {fmtFull(cur.gameCnt)} 款
+            </div>
+          </div>
+        </div>
+        <div className="pr-rank-list">
+          {rankLoading && rankItems.length === 0 && (
+            <div className="pr-rank-empty">加载榜单…</div>
+          )}
+          {rankError && rankItems.length === 0 && (
+            <div className="pr-rank-empty" style={{ color: '#B4483F' }}>
+              榜单读取失败：{rankError.message}
+            </div>
+          )}
+          {!rankLoading && !rankError && rankItems.length === 0 && (
+            <div className="pr-rank-empty">本期暂无下载榜单数据</div>
+          )}
+          {rankItems.map((item) => (
+            <div className={`pr-rank-row${item.rankNo <= 3 ? ` is-top${item.rankNo}` : ''}`} key={`${item.appId}-${item.rankNo}`}>
+              <span className="pr-rank-no">{item.rankNo}</span>
+              <RankIcon src={item.icon} name={item.appName} />
+              <div style={{ minWidth: 0 }}>
+                <div className="pr-rank-name">{item.appName || '—'}</div>
+                <div className="pr-rank-tags">Lite游戏</div>
+              </div>
+              <div className="pr-rank-value">
+                {valueText(item.value)}
+                <small className="is-flat">{isPartial ? '本期进行中' : '本期'}</small>
+              </div>
+            </div>
+          ))}
+        </div>
       </Panel>
     </div>
   );

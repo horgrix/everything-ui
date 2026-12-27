@@ -4,6 +4,8 @@
  * 数据表：`taptap_lite_download_periodic_report`（MySQL v09，一行一个游戏）
  *   period_type = weekly / monthly / daily，period_key = 期（daily 为 YYYY-MM-DD）
  *   download_count 为该期内该游戏的下载量
+ * 坑：表里含一行 app_id = 0、app_name = '总计' 的合计行，所有查询都要 `app_id > 0` 排除，
+ * 否则总量会翻倍、款数多 1、榜单第一名变成「总计」。
  *
  * 复用站内约定：直接走 `/api/v09/data/sql`，不新增后端接口。
  * 本期汇总 = 周期行按 app_id 聚合（下载总量 / 下载游戏数），逐日趋势 = daily 行按天聚合。
@@ -15,6 +17,37 @@ const LITE_TABLE = 'taptap_lite_download_periodic_report';
 const ALLOWED_TYPES = new Set(['weekly', 'monthly']);
 
 const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
+/** 本期 Top N 下载榜 SQL（按游戏汇总下载量降序） */
+export function buildLiteRankSql(periodType, periodKey, limit = 8) {
+  if (!ALLOWED_TYPES.has(periodType) || !periodKey) return '';
+  return `
+    SELECT
+      app_id,
+      MAX(app_name) AS app_name,
+      MAX(icon_url) AS icon_url,
+      SUM(COALESCE(download_count, 0)) AS download_count
+    FROM ${LITE_TABLE}
+    WHERE period_type = ${quote(periodType)}
+      AND period_key = ${quote(periodKey)}
+      AND app_id > 0
+    GROUP BY app_id
+    HAVING SUM(COALESCE(download_count, 0)) > 0
+    ORDER BY download_count DESC, app_id
+    LIMIT ${Number(limit) || 8}
+  `;
+}
+
+/** 榜单行 → [{ rankNo, appId, appName, icon, value }] */
+export function transformLiteRank(rows) {
+  return (rows || []).map((r, index) => ({
+    rankNo: index + 1,
+    appId: r.app_id,
+    appName: r.app_name || '',
+    icon: r.icon_url || '',
+    value: Number(r.download_count || 0),
+  }));
+}
 
 /** 本期 / 上期汇总 SQL（period_key 用周期表自己的键：周报 2026-52，月报 2026-12） */
 export function buildLitePeriodSql(periodType, currentKey, prevKey) {
@@ -29,6 +62,7 @@ export function buildLitePeriodSql(periodType, currentKey, prevKey) {
     FROM ${LITE_TABLE}
     WHERE period_type = ${quote(periodType)}
       AND period_key IN (${keys})
+      AND app_id > 0
     GROUP BY period_key
   `;
 }
@@ -45,6 +79,7 @@ export function buildLiteDailySql(startDay, endDay) {
     WHERE period_type = 'daily'
       AND period_key >= ${quote(startDay)}
       AND period_key <= ${quote(endDay)}
+      AND app_id > 0
     GROUP BY period_key
     ORDER BY period_key
   `;
@@ -143,6 +178,7 @@ export function useLiteDownload(meta) {
 
   const periodSql = enabled ? buildLitePeriodSql(periodType, currentKey, prevKey) : '';
   const dailySql = enabled ? buildLiteDailySql(ranges.prevStart, ranges.end) : '';
+  const rankSql = enabled ? buildLiteRankSql(periodType, currentKey, 8) : '';
 
   const periodQuery = useQuery({
     queryKey: ['pr-lite-period', periodType, currentKey, prevKey],
@@ -162,6 +198,15 @@ export function useLiteDownload(meta) {
     retry: 1,
   });
 
+  const rankQuery = useQuery({
+    queryKey: ['pr-lite-rank', periodType, currentKey],
+    queryFn: () => querySqlV09(rankSql).then((res) => res.data),
+    enabled: enabled && !!rankSql,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+
   const summary = periodQuery.data
     ? transformLitePeriod(periodQuery.data, currentKey, prevKey)
     : null;
@@ -173,6 +218,9 @@ export function useLiteDownload(meta) {
   return {
     summary,
     daily,
+    rankItems: rankQuery.data ? transformLiteRank(rankQuery.data) : [],
+    rankLoading: rankQuery.isLoading,
+    rankError: rankQuery.error || null,
     isLoading: periodQuery.isLoading || dailyQuery.isLoading,
     error: periodQuery.error || dailyQuery.error || null,
   };

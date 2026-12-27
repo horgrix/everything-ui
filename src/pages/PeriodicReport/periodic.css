@@ -775,11 +775,6 @@
  * 左边栏只有 ~830px，四个指标挤成 2×2 会让数值与环比上下错位，一行四个反而更好比。
  * 分型拆解独占下一行，条形图有了整行宽度，占比文字也不会被挤到换行。
  */
-/* 极速版下载：没有对应的榜单，整行占满 */
-.pr-line-row.pr-lite {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .pr-line-row .pr-line-body {
   grid-template-columns: minmax(0, 1fr);
 }
