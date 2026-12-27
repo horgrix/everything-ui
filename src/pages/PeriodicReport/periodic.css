@@ -2083,8 +2083,18 @@
   }
 }
 
-/* 核心指标网格里的占位空格（保持网格位，不显示卡片） */
+/* 核心指标网格里的占位格：保留空位，默认显示 No Data */
 .pr-kpi.pr-kpi-empty {
-  visibility: hidden;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
+}
+.pr-kpi.pr-kpi-empty::before {
+  display: none;
+}
+.pr-kpi-empty-text {
+  color: #B7C0C8;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
 }

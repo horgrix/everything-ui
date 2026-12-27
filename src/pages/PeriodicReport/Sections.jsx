@@ -195,7 +195,7 @@ export function KpiGrid({ coreKpis, totalPeriods }) {
     <div className="pr-kpi-grid">
       {coreKpis.map((kpi) => (
         <Fragment key={kpi.key}>
-          {kpi.gapBefore && <div className="pr-kpi pr-kpi-empty" aria-hidden="true" />}
+          {kpi.gapBefore && <div className="pr-kpi pr-kpi-empty" aria-hidden="true"><span className="pr-kpi-empty-text">No Data</span></div>}
           <KpiCard kpi={kpi} totalPeriods={totalPeriods} />
         </Fragment>
       ))}
