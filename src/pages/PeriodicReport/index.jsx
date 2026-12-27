@@ -237,6 +237,15 @@ export default function PeriodicReport() {
         [list[i], list[j]] = [list[j], list[i]];
       }
     }
+    // 「Tap极速版推广量」紧跟在「广告曝光」下方
+    {
+      const idx = list.findIndex((k) => k.key === 'lite_ad_total');
+      if (idx >= 0) {
+        const [item] = list.splice(idx, 1);
+        const at = list.findIndex((k) => k.key === 'ad_total');
+        list.splice(at >= 0 ? at + 1 : list.length, 0, item);
+      }
+    }
 
     if (!reserve || reserve.available === false) return list;
     const head = reserve.headline || {};
