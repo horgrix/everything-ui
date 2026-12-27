@@ -903,7 +903,7 @@ export function DailyTrend({ line, daily, color }) {
   if (!maxDay || !hasData) return null;
 
   // 第一条 chip 是该线的「主指标」而不是求和：在线线每日值是当日峰值，求和没有意义
-  const TOTAL_LABEL = { download: '下载总量', ad: '广告曝光', online: '在线峰值', reserve: '新增预约' };
+  const TOTAL_LABEL = { download: '下载总量', lite: '下载总量', ad: '广告曝光', online: '在线峰值', reserve: '新增预约' };
   // chip 上带本期量级：Maker 这种量级差三个数量级的品类，四线同框时贴底，
   // 不标数值会被当成「没数据」；summable=false（在线）时给峰值，其余给合计
   const chipValue = (key) => {
