@@ -248,6 +248,9 @@ export default function PeriodicReport() {
         const at = list.findIndex((k) => k.key === 'ad_total');
         list.splice(at >= 0 ? at + 1 : list.length, 0, fcpmItem);
       }
+      // 极速版下载量前面也空一格（整体右移一格）
+      const dlIdx = list.findIndex((k) => k.key === 'lite_download_total');
+      if (dlIdx >= 0) list[dlIdx].gapBefore = true;
       if (adItem) {
         adItem.gapBefore = true;
         const at = list.findIndex((k) => k.key === 'lite_download_total');
