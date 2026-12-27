@@ -191,14 +191,24 @@ export function KpiCard({ kpi, totalPeriods }) {
 }
 
 export function KpiGrid({ coreKpis, totalPeriods }) {
+  // 网格每行 5 格：占位格（gapBefore）也占一格，行尾空格统一补成同款「No Data」占位卡
+  const COLUMNS = 5;
+  const gapCount = coreKpis.filter((kpi) => kpi.gapBefore).length;
+  const padCount = (COLUMNS - ((coreKpis.length + gapCount) % COLUMNS)) % COLUMNS;
+  const emptyCard = (key) => (
+    <div className="pr-kpi pr-kpi-empty" aria-hidden="true" key={key}>
+      <span className="pr-kpi-empty-text">No Data</span>
+    </div>
+  );
   return (
     <div className="pr-kpi-grid">
       {coreKpis.map((kpi) => (
         <Fragment key={kpi.key}>
-          {kpi.gapBefore && <div className="pr-kpi pr-kpi-empty" aria-hidden="true"><span className="pr-kpi-empty-text">No Data</span></div>}
+          {kpi.gapBefore && emptyCard(`${kpi.key}-gap`)}
           <KpiCard kpi={kpi} totalPeriods={totalPeriods} />
         </Fragment>
       ))}
+      {Array.from({ length: padCount }, (_, i) => emptyCard(`tail-gap-${i}`))}
     </div>
   );
 }
