@@ -229,6 +229,14 @@ export default function PeriodicReport() {
         [list[i], list[j]] = [list[j], list[i]];
       }
     }
+    // 再按需求对调「广告曝光」与「在线峰值」的位置
+    {
+      const i = list.findIndex((k) => k.key === 'ad_total');
+      const j = list.findIndex((k) => k.key === 'online_peak' || k.key === 'online_peak_players');
+      if (i >= 0 && j >= 0) {
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+    }
 
     if (!reserve || reserve.available === false) return list;
     const head = reserve.headline || {};
