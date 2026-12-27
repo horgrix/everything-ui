@@ -221,6 +221,14 @@ export default function PeriodicReport() {
     if (fcpmAvg) insertAt(fcpmAvg, ['online_peak', 'online_peak_players']);
     if (liteDlKpi) insertAt(liteDlKpi, 'ad_total');
     if (liteAdKpi) insertAt(liteAdKpi, 'fcpm_avg');
+    // 按需求对调「Tap极速版下载量」与「在线峰值」的位置
+    {
+      const i = list.findIndex((k) => k.key === 'lite_download_total');
+      const j = list.findIndex((k) => k.key === 'online_peak' || k.key === 'online_peak_players');
+      if (i >= 0 && j >= 0) {
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+    }
 
     if (!reserve || reserve.available === false) return list;
     const head = reserve.headline || {};
