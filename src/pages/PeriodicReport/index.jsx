@@ -8,6 +8,7 @@ import { normalizeReserve } from './reserve';
 import { ReserveSection } from './ReserveSection';
 import { FcpmSection } from './FcpmSection';
 import LiteDownloadSection from './LiteDownloadSection';
+import LiteAdSection from './LiteAdSection';
 import { Panel, Placeholder, fmtCutoff, fmtDateTime } from './prKit';
 import {
   Cover,
@@ -415,7 +416,7 @@ export default function PeriodicReport() {
             <SectionHead
               no="04"
               title="业务线明细"
-              sub="TapTap 预约 / 下载 / 极速版 / 广告 / 在线：左边汇总与分型拆解，右边该业务线榜单"
+              sub="TapTap 预约 / 下载 / 极速版下载 / 广告 / 极速版广告 / 在线：左边汇总与分型拆解，右边该业务线榜单"
               right={`更新至 ${fmtDateTime(meta.updatedAt) || '—'}`}
             />
             {reserve && <ReserveSection reserve={reserve} periodType={periodType} />}
@@ -438,6 +439,9 @@ export default function PeriodicReport() {
                 </div>
                 {line.key === 'download' && (
                   <LiteDownloadSection meta={meta} isPartial={meta.isPartial === true} />
+                )}
+                {line.key === 'ad' && (
+                  <LiteAdSection meta={meta} isPartial={meta.isPartial === true} />
                 )}
               </Fragment>
             ))}
