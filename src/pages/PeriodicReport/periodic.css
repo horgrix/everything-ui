@@ -2082,3 +2082,9 @@
     break-inside: avoid;
   }
 }
+
+/* 核心指标网格里的占位空格（保持网格位，不显示卡片） */
+.pr-kpi.pr-kpi-empty {
+  visibility: hidden;
+  pointer-events: none;
+}

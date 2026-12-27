@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import ChartWrapper from '../../components/charts/ChartWrapper';
 import { fetchRank } from '../../api/periodic';
@@ -194,7 +194,10 @@ export function KpiGrid({ coreKpis, totalPeriods }) {
   return (
     <div className="pr-kpi-grid">
       {coreKpis.map((kpi) => (
-        <KpiCard key={kpi.key} kpi={kpi} totalPeriods={totalPeriods} />
+        <Fragment key={kpi.key}>
+          {kpi.gapBefore && <div className="pr-kpi pr-kpi-empty" aria-hidden="true" />}
+          <KpiCard kpi={kpi} totalPeriods={totalPeriods} />
+        </Fragment>
       ))}
     </div>
   );

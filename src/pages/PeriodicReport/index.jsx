@@ -237,13 +237,21 @@ export default function PeriodicReport() {
         [list[i], list[j]] = [list[j], list[i]];
       }
     }
-    // 「Tap极速版推广量」紧跟在「广告曝光」下方
+    // 「总 FCPM 均值」放到「Tap极速版推广量」原来的位置（广告曝光下方），
+    // 「Tap极速版推广量」排到「Tap极速版下载量」之后，且其前面空一格
     {
-      const idx = list.findIndex((k) => k.key === 'lite_ad_total');
-      if (idx >= 0) {
-        const [item] = list.splice(idx, 1);
+      const adIdx = list.findIndex((k) => k.key === 'lite_ad_total');
+      const adItem = adIdx >= 0 ? list.splice(adIdx, 1)[0] : null;
+      const fcpmIdx = list.findIndex((k) => k.key === 'fcpm_avg');
+      const fcpmItem = fcpmIdx >= 0 ? list.splice(fcpmIdx, 1)[0] : null;
+      if (fcpmItem) {
         const at = list.findIndex((k) => k.key === 'ad_total');
-        list.splice(at >= 0 ? at + 1 : list.length, 0, item);
+        list.splice(at >= 0 ? at + 1 : list.length, 0, fcpmItem);
+      }
+      if (adItem) {
+        adItem.gapBefore = true;
+        const at = list.findIndex((k) => k.key === 'lite_download_total');
+        list.splice(at >= 0 ? at + 1 : list.length, 0, adItem);
       }
     }
 
