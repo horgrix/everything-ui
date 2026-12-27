@@ -18,6 +18,30 @@ const ALLOWED_TYPES = new Set(['weekly', 'monthly']);
 
 const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
+/** 各期总量 SQL（用于核心指标趋势 / 可用期数） */
+export function buildLiteAdSeriesSql(periodType) {
+  if (!ALLOWED_TYPES.has(periodType)) return '';
+  return `
+    SELECT
+      period_key,
+      SUM(COALESCE(ad_views, 0)) AS total
+    FROM ${LITE_TABLE}
+    WHERE period_type = ${quote(periodType)}
+      AND app_id > 0
+    GROUP BY period_key
+    ORDER BY period_key
+  `;
+}
+
+/** 各期总量行 → [{ period, label, value }] */
+export function transformLiteAdSeries(rows, periodType) {
+  return (rows || []).map((r) => {
+    const key = String(r.period_key);
+    const label = periodType === 'monthly' ? `${Number(key.slice(5, 7))}月` : `W${key.split('-')[1] || key}`;
+    return { period: key, label, value: Number(r.total || 0) };
+  });
+}
+
 /** 本期 Top N 广告榜 SQL（按游戏汇总广告曝光降序） */
 export function buildLiteAdRankSql(periodType, periodKey, limit = 8) {
   if (!ALLOWED_TYPES.has(periodType) || !periodKey) return '';
@@ -194,6 +218,7 @@ export function useLiteAd(meta) {
   const periodSql = enabled ? buildLiteAdPeriodSql(periodType, currentKey, prevKey) : '';
   const dailySql = enabled ? buildLiteAdDailySql(ranges.prevStart, ranges.end) : '';
   const rankSql = enabled ? buildLiteAdRankSql(periodType, currentKey, 8) : '';
+  const seriesSql = enabled ? buildLiteAdSeriesSql(periodType) : '';
 
   const periodQuery = useQuery({
     queryKey: ['pr-lite-ad-period', periodType, currentKey, prevKey],
@@ -208,6 +233,15 @@ export function useLiteAd(meta) {
     queryKey: ['pr-lite-ad-daily', ranges?.prevStart, ranges?.end],
     queryFn: () => querySqlV09(dailySql).then((res) => res.data),
     enabled: enabled && !!dailySql,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+
+  const seriesQuery = useQuery({
+    queryKey: ['pr-lite-ad-series', periodType],
+    queryFn: () => querySqlV09(seriesSql).then((res) => res.data),
+    enabled: enabled && !!seriesSql,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -233,6 +267,7 @@ export function useLiteAd(meta) {
   return {
     summary,
     daily,
+    series: seriesQuery.data ? transformLiteAdSeries(seriesQuery.data, periodType) : [],
     rankItems: rankQuery.data ? transformLiteAdRank(rankQuery.data) : [],
     rankLoading: rankQuery.isLoading,
     rankError: rankQuery.error || null,

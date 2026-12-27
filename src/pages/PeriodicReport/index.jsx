@@ -9,6 +9,8 @@ import { ReserveSection } from './ReserveSection';
 import { FcpmSection } from './FcpmSection';
 import LiteDownloadSection from './LiteDownloadSection';
 import LiteAdSection from './LiteAdSection';
+import { useLiteDownload } from './liteData';
+import { useLiteAd } from './liteAdData';
 import { Panel, Placeholder, fmtCutoff, fmtDateTime } from './prKit';
 import {
   Cover,
@@ -124,6 +126,10 @@ export default function PeriodicReport() {
     [reserveInline, reserveQuery.data, periodType, reportQuery.data?.meta]
   );
 
+  // 极速版两项核心指标（下载量 / 推广量）：数据来自各自的周期表（前端直查 v09 sql）
+  const liteDownload = useLiteDownload(meta);
+  const liteAd = useLiteAd(meta);
+
   const coreKpis = useMemo(() => {
     const list = [...(view?.coreKpis || [])];
     // beforeKey 支持数组：接口把「在线峰值」的键名换过一次（online_peak → online_peak_players），
@@ -164,10 +170,57 @@ export default function PeriodicReport() {
         hasValue: true,
       };
     };
+    // 极速版：可用期数 / 趋势点都来自表里实际有数的期，缺值不补 0；前端不编环比
+    const mkLiteKpi = (key, line, label, unit, series, note) => {
+      const points = (series || []).filter((p) => p.value != null);
+      const at = points.findIndex((p) => p.period === meta?.periodKey);
+      const cur = at >= 0 ? points[at] : null;
+      if (!cur) return null;
+      const prev = at > 0 ? points[at - 1] : null;
+      return {
+        key,
+        line,
+        label,
+        shortLabel: label,
+        unit,
+        isInt: true,
+        value: cur.value,
+        prevValue: prev ? prev.value : null,
+        deltaPct: prev && prev.value > 0 ? ((cur.value - prev.value) / prev.value) * 100 : null,
+        deltaAbs: prev ? cur.value - prev.value : null,
+        deltaComparable: meta?.isPartial !== true,
+        ...(meta?.isPartial === true ? { deltaBlocked: 'current_in_progress' } : {}),
+        note,
+        trend: points.map((p) => ({ period: p.period, label: p.label, value: p.value })),
+        availablePeriods: points.map((p) => p.period),
+        historyPoints: points.length,
+        insufficientHistory: points.length < 3,
+        hasValue: true,
+      };
+    };
+    const liteDlKpi = mkLiteKpi(
+      'lite_download_total',
+      'lite',
+      'Tap极速版下载量',
+      '次',
+      liteDownload.series,
+      'TapTap 极速版（Lite）期内全部游戏下载量合计（taptap_lite_download_periodic_report，已排除总计行）'
+    );
+    const liteAdKpi = mkLiteKpi(
+      'lite_ad_total',
+      'liteAd',
+      'Tap极速版推广量',
+      '次',
+      liteAd.series,
+      'TapTap 极速版（Lite）期内全部游戏广告曝光合计（dws_taptap_lite_ad_landing_periodic_report.ad_views，已排除总计行）'
+    );
+
     const fcpmGames = mkFcpm('fcpm_apps', '总 FCPM 游戏款数', 'FCPM 款数', 'fcpm_apps', '款');
     const fcpmAvg = mkFcpm('fcpm_avg', '总 FCPM 均值', 'FCPM 均值', 'fcpm_avg', '');
     if (fcpmGames) insertAt(fcpmGames, 'online_game_cnt');
     if (fcpmAvg) insertAt(fcpmAvg, ['online_peak', 'online_peak_players']);
+    if (liteDlKpi) insertAt(liteDlKpi, 'ad_total');
+    if (liteAdKpi) insertAt(liteAdKpi, 'fcpm_avg');
 
     if (!reserve || reserve.available === false) return list;
     const head = reserve.headline || {};
@@ -217,7 +270,7 @@ export default function PeriodicReport() {
     insertAt(reserveGameCnt, 'game_cnt');
     insertAt(reserveAdd, 'download_total');
     return list;
-  }, [view, reserve]);
+  }, [view, reserve, meta, liteDownload.series, liteAd.series]);
 
   const available = meta?.availablePeriods || [];
   const currentKey = meta?.periodKey;

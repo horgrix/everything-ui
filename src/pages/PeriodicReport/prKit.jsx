@@ -15,6 +15,9 @@ export const LINE_META = {
   // 只给 01 核心指标的两张 FCPM 卡上色（页面上没有「FCPM 业务线」这个分区）
   fcpm: { label: 'TapTap FCPM', short: 'FCPM', color: '#4F7C82', tint: '#EDF3F4', icon: 'bi-graph-up' },
   overview: { label: '按游戏', short: '按游戏', color: '#6B5B86', tint: '#F1EEF7', icon: 'bi-controller' },
+  // 极速版（Lite）两项核心指标：下载用绿、推广用棕，与各自业务线卡片同色
+  lite: { label: 'TapTap 极速版 下载', short: '极速下载', color: '#2C7A6B', tint: '#EAF5F2', icon: 'bi-lightning-charge' },
+  liteAd: { label: 'TapTap 极速版 广告', short: '极速推广', color: '#A8683C', tint: '#F8EFE8', icon: 'bi-megaphone' },
 };
 
 export const LEVEL_META = {

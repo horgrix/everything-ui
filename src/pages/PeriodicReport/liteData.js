@@ -18,6 +18,30 @@ const ALLOWED_TYPES = new Set(['weekly', 'monthly']);
 
 const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
+/** 各期总量 SQL（用于核心指标趋势 / 可用期数） */
+export function buildLiteSeriesSql(periodType) {
+  if (!ALLOWED_TYPES.has(periodType)) return '';
+  return `
+    SELECT
+      period_key,
+      SUM(COALESCE(download_count, 0)) AS total
+    FROM ${LITE_TABLE}
+    WHERE period_type = ${quote(periodType)}
+      AND app_id > 0
+    GROUP BY period_key
+    ORDER BY period_key
+  `;
+}
+
+/** 各期总量行 → [{ period, label, value }] */
+export function transformLiteSeries(rows, periodType) {
+  return (rows || []).map((r) => {
+    const key = String(r.period_key);
+    const label = periodType === 'monthly' ? `${Number(key.slice(5, 7))}月` : `W${key.split('-')[1] || key}`;
+    return { period: key, label, value: Number(r.total || 0) };
+  });
+}
+
 /** 本期 Top N 下载榜 SQL（按游戏汇总下载量降序） */
 export function buildLiteRankSql(periodType, periodKey, limit = 8) {
   if (!ALLOWED_TYPES.has(periodType) || !periodKey) return '';
@@ -179,6 +203,7 @@ export function useLiteDownload(meta) {
   const periodSql = enabled ? buildLitePeriodSql(periodType, currentKey, prevKey) : '';
   const dailySql = enabled ? buildLiteDailySql(ranges.prevStart, ranges.end) : '';
   const rankSql = enabled ? buildLiteRankSql(periodType, currentKey, 8) : '';
+  const seriesSql = enabled ? buildLiteSeriesSql(periodType) : '';
 
   const periodQuery = useQuery({
     queryKey: ['pr-lite-period', periodType, currentKey, prevKey],
@@ -193,6 +218,15 @@ export function useLiteDownload(meta) {
     queryKey: ['pr-lite-daily', ranges?.prevStart, ranges?.end],
     queryFn: () => querySqlV09(dailySql).then((res) => res.data),
     enabled: enabled && !!dailySql,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+
+  const seriesQuery = useQuery({
+    queryKey: ['pr-lite-series', periodType],
+    queryFn: () => querySqlV09(seriesSql).then((res) => res.data),
+    enabled: enabled && !!seriesSql,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -218,6 +252,7 @@ export function useLiteDownload(meta) {
   return {
     summary,
     daily,
+    series: seriesQuery.data ? transformLiteSeries(seriesQuery.data, periodType) : [],
     rankItems: rankQuery.data ? transformLiteRank(rankQuery.data) : [],
     rankLoading: rankQuery.isLoading,
     rankError: rankQuery.error || null,
