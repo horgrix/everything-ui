@@ -111,7 +111,7 @@ export default function DownloadKpiRow({ realtime, history, extra = null, loadin
       <div className="row g-3">
         {cards.map(({ def, value, baseY: baseYesterday, baseW: baseLastWeek }) => {
           return (
-            <div className={isLite ? 'col-12 col-md-6 col-xl-3' : 'col-6 col-md-4 col-xl-2'} key={def.key}>
+            <div className={isLite ? 'col-12 col-md-6 col-xl-3' : 'col-6 col-md-4 col-xl'} key={def.key}>
               <div className="card border-0 shadow-sm h-100" style={{ background: def.tint, border: `1px solid ${def.accent}1f` }}>
                 <div className="card-body d-flex flex-column" style={{ padding: '14px 16px 12px' }}>
                   <div className="d-flex align-items-center" style={{ gap: 7 }}>
