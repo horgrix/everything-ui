@@ -26,16 +26,16 @@ export function buildAggregateSql() {
   `;
 }
 
-/** Lite 近 24 小时增量（极速版统计用，数据源 dws_taptap_lite_download_summary_v1_hourly） */
+/** Lite 近 24 小时增量（极速版统计用，数据源 dws_taptap_lite_download_summary_v1_hourly）
+ * 保留原始负值（上游回滚时会出现负增量，不在 SQL 里屏蔽） */
 export function buildLiteAggregateSql() {
   const dateStr = recentHoursWhere(24);
-  const sum = `SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END)`;
   return `
-    SELECT crawled_at, ${sum} AS lite_download_count
+    SELECT crawled_at, SUM(download_count) AS lite_download_count
     FROM ${LITE_HOURLY_TABLE}
     WHERE crawled_at >= '${dateStr}'
     GROUP BY crawled_at
-    HAVING ${sum} > 0
+    HAVING COUNT(*) > 0
     ORDER BY crawled_at
   `;
 }
