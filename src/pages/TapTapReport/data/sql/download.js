@@ -132,9 +132,9 @@ export function buildTodayRealtimeSummarySql(ref = new Date()) {
   const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const today = fmt(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate()));
   const dayOffset = (n) => fmt(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - n));
-  // Lite 下载数按天从小时表汇总（同一天多条小时记录求和，负值按 0 计）
+  // Lite 下载数按天从 summary 小时表汇总（原始 SUM，与 24 小时趋势同口径，不屏蔽负值）
   const liteDay = (day) =>
-    `(SELECT SUM(CASE WHEN download_count > 0 THEN download_count ELSE 0 END)
+    `(SELECT SUM(download_count)
       FROM ${LITE_HOURLY_TABLE}
       WHERE substr(crawled_at, 1, 10) = '${day}')`;
   // 与「追踪游戏下载趋势」同口径：走 v2 小时表明细，负增量按 0 计，
