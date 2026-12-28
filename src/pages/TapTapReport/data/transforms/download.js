@@ -49,6 +49,30 @@ export function transformTodayRealtime(rows, ref) {
   };
 }
 
+/** Lite 今日补充指标行 → { dlGames, adViews, adApps }，每项 { today, yesterday, lastWeek }（无数据为 null） */
+export function transformLiteExtra(rows) {
+  const r = (rows || [])[0];
+  const numOrNull = (v) => (v == null ? null : Number(v));
+  if (!r) return null;
+  return {
+    dlGames: {
+      today: numOrNull(r.dl_games_today),
+      yesterday: numOrNull(r.dl_games_yesterday),
+      lastWeek: numOrNull(r.dl_games_lastweek),
+    },
+    adViews: {
+      today: numOrNull(r.ad_views_today),
+      yesterday: numOrNull(r.ad_views_yesterday),
+      lastWeek: numOrNull(r.ad_views_lastweek),
+    },
+    adApps: {
+      today: numOrNull(r.ad_apps_today),
+      yesterday: numOrNull(r.ad_apps_yesterday),
+      lastWeek: numOrNull(r.ad_apps_lastweek),
+    },
+  };
+}
+
 /**
  * 昨日 / 上周同日汇总 → { yesterday: {...}, lastWeek: {...} }
  * 每项：app / pc / mini / miniTotal（小游戏 = 独立 + Maker）/ tmk / total（全平台 = app + pc）

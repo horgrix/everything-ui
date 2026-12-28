@@ -158,6 +158,37 @@ export function buildTodayRealtimeSummarySql(ref = new Date()) {
   `;
 }
 
+/** Lite 今日补充指标（SQLite）：今日/昨日/上周同日的 Lite 游戏款数（下载小时表）、Lite 广告曝光量 & 推广游戏款数（Lite 广告日表） */
+export function buildLiteTodayExtraSql(ref = new Date()) {
+  const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const dayOffset = (n) => fmt(new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - n));
+  const days = { today: dayOffset(0), yesterday: dayOffset(1), lastWeek: dayOffset(7) };
+  const dlGames = (day) =>
+    `(SELECT CASE WHEN COUNT(*) = 0 THEN NULL
+        ELSE COUNT(DISTINCT CASE WHEN app_id > 0 THEN app_id END) END
+      FROM ${LITE_DETAIL_TABLE}
+      WHERE substr(crawled_at, 1, 10) = '${day}')`;
+  const adAgg = (day, expr) =>
+    `(SELECT ${expr}
+      FROM dws_taptap_lite_ad_landing_v1_daily
+      WHERE crawled_at = '${day}' AND app_id > 0)`;
+  const adViews = (day) => adAgg(day, 'SUM(CASE WHEN ad_views > 0 THEN ad_views ELSE 0 END)');
+  const adApps = (day) =>
+    adAgg(day, `CASE WHEN COUNT(*) = 0 THEN NULL ELSE COUNT(DISTINCT app_id) END`);
+  return `
+    SELECT
+      ${dlGames(days.today)} AS dl_games_today,
+      ${dlGames(days.yesterday)} AS dl_games_yesterday,
+      ${dlGames(days.lastWeek)} AS dl_games_lastweek,
+      ${adViews(days.today)} AS ad_views_today,
+      ${adViews(days.yesterday)} AS ad_views_yesterday,
+      ${adViews(days.lastWeek)} AS ad_views_lastweek,
+      ${adApps(days.today)} AS ad_apps_today,
+      ${adApps(days.yesterday)} AS ad_apps_yesterday,
+      ${adApps(days.lastWeek)} AS ad_apps_lastweek
+  `;
+}
+
 /**
  * 构建「昨日 / 上周同一天」的下载汇总 SQL（MySQL v09 的 dws_taptap_download_v2_daily）
  * 供 KPI 行（今日 + 昨日 + 上周）用；一次取两天，按 crawled_at 分组。

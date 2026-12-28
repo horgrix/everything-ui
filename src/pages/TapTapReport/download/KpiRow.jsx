@@ -18,8 +18,13 @@ const KPI_DEFS = [
   { key: 'tmk', label: '今日Maker小游戏下载数', icon: 'bi-tools', accent: '#8A5A45', tint: '#F6EFEC' },
 ];
 
-/** 极速版统计 KPI：今日 Lite 游戏下载数（昨日 / 上周同日同样来自 Lite 小时表） */
-const LITE_KPI_DEF = { key: 'lite', label: '今日Lite游戏下载数', icon: 'bi-lightning-charge', accent: '#2C7A6B', tint: '#EAF5F2' };
+/** 极速版统计 KPI 行：下载数 / 游戏款数 / 广告曝光量 / 推广游戏款数 */
+const LITE_KPI_DEFS = [
+  { key: 'lite', label: '今日Lite游戏下载数', icon: 'bi-lightning-charge', accent: '#2C7A6B', tint: '#EAF5F2' },
+  { key: 'dlGames', label: '今日Lite游戏款数', icon: 'bi-grid-3x3-gap', accent: '#3E6E9E', tint: '#EAF1F6' },
+  { key: 'adViews', label: '今日Lite广告曝光量', icon: 'bi-megaphone', accent: '#A8683C', tint: '#F8EFE8' },
+  { key: 'adApps', label: '今日Lite广告推广游戏款数', icon: 'bi-collection', accent: '#8A5A45', tint: '#FBF2E7' },
+];
 
 /** 今日口径（transformTodayRealtime：app / pc / nonMaker / maker / lite）→ 与 KPI_DEFS 对齐 */
 function todayOf(realtime) {
@@ -57,16 +62,39 @@ function DeltaText({ current, base, label, showPct }) {
   );
 }
 
-export default function DownloadKpiRow({ realtime, history, loading = false, updateLabel = '', variant = 'download' }) {
+export default function DownloadKpiRow({ realtime, history, extra = null, loading = false, updateLabel = '', variant = 'download' }) {
   const isLite = variant === 'lite';
-  const defs = isLite ? [LITE_KPI_DEF] : KPI_DEFS;
   const today = todayOf(realtime);
   // 今日是否已走完（小时表最后一个点是 22 时）：未走完只给对照值，不出环比
   const latestHourOfDay = realtime?.latestHour ? Number(String(realtime.latestHour).slice(11, 13)) : null;
   const fullDay = latestHourOfDay != null && latestHourOfDay >= 22;
-  // 极速版的昨日 / 上周同日走 Lite 小时表（同一次实时查询带回）
-  const yesterday = isLite ? { lite: realtime?.liteYesterday ?? null } : history?.yesterday || null;
-  const lastWeek = isLite ? { lite: realtime?.liteLastWeek ?? null } : history?.lastWeek || null;
+  const yesterday = history?.yesterday || null;
+  const lastWeek = history?.lastWeek || null;
+  // 卡片数据：[{ def, value, baseY, baseW }]
+  const cards = isLite
+    ? LITE_KPI_DEFS.map((def) => {
+        if (def.key === 'lite') {
+          return {
+            def,
+            value: realtime?.lite ?? null,
+            baseY: realtime?.liteYesterday ?? null,
+            baseW: realtime?.liteLastWeek ?? null,
+          };
+        }
+        const bucket = extra?.[def.key] || null;
+        return {
+          def,
+          value: bucket?.today ?? null,
+          baseY: bucket?.yesterday ?? null,
+          baseW: bucket?.lastWeek ?? null,
+        };
+      })
+    : KPI_DEFS.map((def) => ({
+        def,
+        value: today ? today[def.key] : null,
+        baseY: yesterday?.[def.key] ?? null,
+        baseW: lastWeek?.[def.key] ?? null,
+      }));
 
   return (
     <div className="mb-4">
@@ -74,15 +102,14 @@ export default function DownloadKpiRow({ realtime, history, loading = false, upd
         <div style={{ fontSize: 13.5, fontWeight: 600, color: '#232B33' }}>{isLite ? '极速版今日下载概览' : '今日下载概览'}</div>
         <span className="text-muted small">
           {realtime?.latestHour ? `今日实时截至 ${String(realtime.latestHour).slice(11)} 时 · ` : ''}
-          {isLite ? '昨日 / 上周同日取 Lite 小时表' : '昨日 / 上周同日取 MySQL 日表'}
+          {isLite ? '昨日 / 上周同日取 Lite 小时表与日表' : '昨日 / 上周同日取 MySQL 日表'}
           {updateLabel ? ` · ${updateLabel}` : ''}
           {!fullDay && !loading ? ' · 今日未满一天，只列对照值不出环比' : ''}
         </span>
       </div>
 
       <div className="row g-3">
-        {defs.map((def) => {
-          const value = today ? today[def.key] : null;
+        {cards.map(({ def, value, baseY: baseYesterday, baseW: baseLastWeek }) => {
           return (
             <div className={isLite ? 'col-12 col-md-6 col-xl-3' : 'col-6 col-md-4 col-xl-2'} key={def.key}>
               <div className="card border-0 shadow-sm h-100" style={{ background: def.tint, border: `1px solid ${def.accent}1f` }}>
@@ -120,9 +147,9 @@ export default function DownloadKpiRow({ realtime, history, loading = false, upd
                   </div>
 
                   <div className="mt-2 pt-2" style={{ borderTop: '1px dashed #E7EBEF' }}>
-                    <DeltaText current={value} base={yesterday?.[def.key]} label="昨日" showPct={fullDay} />
+                    <DeltaText current={value} base={baseYesterday} label="昨日" showPct={fullDay} />
                     <div style={{ height: 4 }} />
-                    <DeltaText current={value} base={lastWeek?.[def.key]} label="上周" showPct={fullDay} />
+                    <DeltaText current={value} base={baseLastWeek} label="上周" showPct={fullDay} />
                   </div>
                 </div>
               </div>

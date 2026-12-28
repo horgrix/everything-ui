@@ -8,6 +8,7 @@ import { formatNowWindow } from './dates';
 import {
   buildLiteAggregateSql,
   buildTodayRealtimeSummarySql,
+  buildLiteTodayExtraSql,
   buildLiteDistributionSql,
   buildLiteTop25Sql,
   buildNewestDateSql,
@@ -16,6 +17,7 @@ import {
 import {
   transformLiteAggregate,
   transformTodayRealtime,
+  transformLiteExtra,
   transformLiteDistribution,
   transformTop25Detail,
   transformNewestDate,
@@ -42,6 +44,11 @@ export default function LiteStats() {
 
   // 今日实时（只取 Lite 字段，复用同一 SQL）
   const todayRealtimeQuery = useSqlQuery('taptap-today-realtime', buildTodayRealtimeSummarySql, [], transformTodayRealtime, {
+    enabled: true,
+    staleTime: 60 * 1000,
+  });
+  // 今日补充指标：Lite 游戏款数 / 广告曝光量 / 广告推广游戏款数
+  const todayExtraQuery = useSqlQuery('taptap-lite-today-extra', buildLiteTodayExtraSql, [], transformLiteExtra, {
     enabled: true,
     staleTime: 60 * 1000,
   });
@@ -77,7 +84,8 @@ export default function LiteStats() {
       <DownloadKpiRow
         variant="lite"
         realtime={todayRealtimeQuery.data}
-        loading={todayRealtimeQuery.isLoading}
+        extra={todayExtraQuery.data}
+        loading={todayRealtimeQuery.isLoading || todayExtraQuery.isLoading}
         updateLabel={nextUpdateLabelMin18}
       />
 
