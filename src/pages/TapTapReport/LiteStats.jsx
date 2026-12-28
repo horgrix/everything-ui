@@ -28,6 +28,100 @@ import { WINDOW_TYPES } from './download/constants';
 
 const LITE_DIST_FILTER = { selected: null, setSelected: () => {}, options: [], strokeColors: null };
 
+
+const WARN_BG = '#FFFAF0';
+const WARN_BORDER = '#F2DFBC';
+const WARN_ACCENT = '#B7791F';
+const WARN_TEXT = '#5C4A2A';
+
+/** 上游数据波动说明（放在近 24 小时趋势图上方） */
+function LiteDataWarning() {
+  const items = [
+    {
+      tag: '表现一',
+      text: (
+        <>
+          在每日 <b>凌晨 2 点</b>数据会大幅度回滚，导致数据比昨日结束时低；每个游戏程度不同，有的游戏热度可能下降到只有原来的 <b>20%</b>。此原因未知，会导致 2 点的数据出现一个绝对值巨大的负值。
+        </>
+      ),
+    },
+    {
+      tag: '表现二',
+      text: (
+        <>
+          <b>2026-12-28 12 点</b>数据会大幅度恢复：每个游戏异常回滚的值又恢复了，而且看起来不仅仅是今天的数据，导致巨幅增幅。
+        </>
+      ),
+    },
+  ];
+  return (
+    <div
+      role="note"
+      style={{
+        background: `linear-gradient(180deg, ${WARN_BG} 0%, #FFF5E4 100%)`,
+        border: `1px solid ${WARN_BORDER}`,
+        borderRadius: 14,
+        padding: '14px 18px',
+        marginBottom: 16,
+        boxShadow: '0 1px 2px rgba(16,24,40,0.03)',
+      }}
+    >
+      <div className="d-flex align-items-center flex-wrap gap-2">
+        <span
+          className="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+          style={{ width: 26, height: 26, borderRadius: 8, background: '#FFEFD2', color: WARN_ACCENT, fontSize: 13 }}
+        >
+          <i className="bi bi-exclamation-triangle-fill" />
+        </span>
+        <span style={{ fontSize: 13.5, fontWeight: 650, color: WARN_TEXT }}>上游数据波动提醒</span>
+        <span
+          className="badge fw-normal"
+          style={{ background: '#FFEFD2', color: WARN_ACCENT, fontSize: 11, fontWeight: 500, padding: '3px 8px' }}
+        >
+          异常数据暂不必理会
+        </span>
+        <span style={{ fontSize: 12, color: '#8A7550' }}>
+          上游数据目前极其不稳定，以下两种异常属于上游数据问题，解读图表时请留意。
+        </span>
+      </div>
+
+      <div className="d-flex flex-column" style={{ gap: 8, marginTop: 10 }}>
+        {items.map((item) => (
+          <div key={item.tag} className="d-flex align-items-start" style={{ gap: 10 }}>
+            <span
+              className="flex-shrink-0"
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: WARN_ACCENT,
+                background: '#FFF3DE',
+                border: '1px solid #F2DFBC',
+                borderRadius: 6,
+                padding: '2px 8px',
+                lineHeight: 1.6,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.tag}
+            </span>
+            <span style={{ fontSize: 12.5, lineHeight: 1.75, color: WARN_TEXT }}>{item.text}</span>
+          </div>
+        ))}
+      </div>
+
+      <div
+        className="d-flex align-items-start flex-wrap"
+        style={{ gap: 8, marginTop: 10, paddingTop: 8, borderTop: '1px dashed #EDD9B5', fontSize: 12, color: '#7A6540', lineHeight: 1.7 }}
+      >
+        <i className="bi bi-info-circle" style={{ marginTop: 3 }} />
+        <span>
+          本欲屏蔽异常数据，但发现没有规律，故添加此说明：看到异常数据暂不必理会。目前合理值约 <b>50 万 / 天</b> 上下。
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * TapTap极速版统计
  * - 今日 Lite 游戏下载数（今日实时 / 昨日 / 上周同日）
@@ -88,6 +182,8 @@ export default function LiteStats() {
         loading={todayRealtimeQuery.isLoading || todayExtraQuery.isLoading}
         updateLabel={nextUpdateLabelMin18}
       />
+
+      <LiteDataWarning />
 
       <HourlyTrendSection
         title="追踪极速版游戏下载趋势 — 近24小时（增量）"
