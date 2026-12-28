@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import HourlyTrendSection from './download/HourlyTrendSection';
 import DistributionRow from './download/DistributionRow';
+import LiteAdOverviewCard from './components/LiteAdOverviewCard';
 import DownloadKpiRow from './download/KpiRow';
 import { nextUpdateTime, formatNextUpdate } from './updateTime';
 import { formatNowWindow } from './dates';
@@ -158,6 +159,9 @@ export default function LiteStats() {
         }}
         updateLabel={windowUpdateLabel}
       />
+
+      {/* 广告大盘：Lite 今日广告曝光明细（原在 TapTap广告统计，现移到极速版统计） */}
+      <LiteAdOverviewCard />
     </>
   );
 }
