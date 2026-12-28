@@ -9,15 +9,17 @@ import { formatCompactNumber, formatNumber } from '../../../utils/formatters';
  * （否则拿「截至 12 时」去比「昨日全天」，环比必然是 -50% 左右的假象）。
  */
 
-/** 6 个 KPI：取今日 / 昨日 / 上周同一天的口径（总下载数 = APP + PC + Lite） */
+/** 5 个 KPI：取今日 / 昨日 / 上周同一天的口径（总下载数 = APP + PC；Lite 已移到「TapTap极速版统计」） */
 const KPI_DEFS = [
   { key: 'total', label: '今日总下载数', icon: 'bi-download', accent: '#5C6B7A', tint: '#EDF1F5' },
   { key: 'app', label: '今日APP下载数', icon: 'bi-phone', accent: '#3E6E9E', tint: '#EAF1F6' },
   { key: 'pc', label: '今日PC下载数', icon: 'bi-pc-display', accent: '#7D8F7B', tint: '#EEF3EE' },
   { key: 'mini', label: '今日独立小游戏下载数', icon: 'bi-puzzle', accent: '#5F4B86', tint: '#F3EFF8' },
   { key: 'tmk', label: '今日Maker小游戏下载数', icon: 'bi-tools', accent: '#8A5A45', tint: '#F6EFEC' },
-  { key: 'lite', label: '今日Lite游戏下载数', icon: 'bi-lightning-charge', accent: '#2C7A6B', tint: '#EAF5F2' },
 ];
+
+/** 极速版统计 KPI：今日 Lite 游戏下载数（昨日 / 上周同日同样来自 Lite 小时表） */
+const LITE_KPI_DEF = { key: 'lite', label: '今日Lite游戏下载数', icon: 'bi-lightning-charge', accent: '#2C7A6B', tint: '#EAF5F2' };
 
 /** 今日口径（transformTodayRealtime：app / pc / nonMaker / maker / lite）→ 与 KPI_DEFS 对齐 */
 function todayOf(realtime) {
@@ -27,18 +29,7 @@ function todayOf(realtime) {
   const mini = Number(realtime.nonMaker || 0);
   const tmk = Number(realtime.maker || 0);
   const lite = Number(realtime.lite || 0);
-  return { app, pc, mini, tmk, lite, total: app + pc + lite };
-}
-
-/** 昨日 / 上周同日：补上 Lite 下载数（来自 SQLite 小时表），总下载数同步加上 Lite */
-function historyWithLite(day, lite) {
-  if (!day) return null;
-  const hasLite = lite != null;
-  return {
-    ...day,
-    lite: hasLite ? Number(lite) : null,
-    total: day.total == null && !hasLite ? null : Number(day.total || 0) + (hasLite ? Number(lite) : 0),
-  };
+  return { app, pc, mini, tmk, lite, total: app + pc };
 }
 
 /** 万位以上用「万/亿」，万位以下用千分位，避免 5421 这种小数值没有分隔符 */
@@ -66,30 +57,34 @@ function DeltaText({ current, base, label, showPct }) {
   );
 }
 
-export default function DownloadKpiRow({ realtime, history, loading = false, updateLabel = '' }) {
+export default function DownloadKpiRow({ realtime, history, loading = false, updateLabel = '', variant = 'download' }) {
+  const isLite = variant === 'lite';
+  const defs = isLite ? [LITE_KPI_DEF] : KPI_DEFS;
   const today = todayOf(realtime);
   // 今日是否已走完（小时表最后一个点是 22 时）：未走完只给对照值，不出环比
   const latestHourOfDay = realtime?.latestHour ? Number(String(realtime.latestHour).slice(11, 13)) : null;
   const fullDay = latestHourOfDay != null && latestHourOfDay >= 22;
-  const yesterday = historyWithLite(history?.yesterday || null, realtime?.liteYesterday);
-  const lastWeek = historyWithLite(history?.lastWeek || null, realtime?.liteLastWeek);
+  // 极速版的昨日 / 上周同日走 Lite 小时表（同一次实时查询带回）
+  const yesterday = isLite ? { lite: realtime?.liteYesterday ?? null } : history?.yesterday || null;
+  const lastWeek = isLite ? { lite: realtime?.liteLastWeek ?? null } : history?.lastWeek || null;
 
   return (
     <div className="mb-4">
       <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
-        <div style={{ fontSize: 13.5, fontWeight: 600, color: '#232B33' }}>今日下载概览</div>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: '#232B33' }}>{isLite ? '极速版今日下载概览' : '今日下载概览'}</div>
         <span className="text-muted small">
           {realtime?.latestHour ? `今日实时截至 ${String(realtime.latestHour).slice(11)} 时 · ` : ''}
-          昨日 / 上周同日取 MySQL 日表{updateLabel ? ` · ${updateLabel}` : ''}
+          {isLite ? '昨日 / 上周同日取 Lite 小时表' : '昨日 / 上周同日取 MySQL 日表'}
+          {updateLabel ? ` · ${updateLabel}` : ''}
           {!fullDay && !loading ? ' · 今日未满一天，只列对照值不出环比' : ''}
         </span>
       </div>
 
       <div className="row g-3">
-        {KPI_DEFS.map((def) => {
+        {defs.map((def) => {
           const value = today ? today[def.key] : null;
           return (
-            <div className="col-6 col-md-4 col-xl-2" key={def.key}>
+            <div className={isLite ? 'col-12 col-md-6 col-xl-3' : 'col-6 col-md-4 col-xl-2'} key={def.key}>
               <div className="card border-0 shadow-sm h-100" style={{ background: def.tint, border: `1px solid ${def.accent}1f` }}>
                 <div className="card-body d-flex flex-column" style={{ padding: '14px 16px 12px' }}>
                   <div className="d-flex align-items-center" style={{ gap: 7 }}>

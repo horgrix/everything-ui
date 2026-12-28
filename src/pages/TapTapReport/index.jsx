@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import DownloadStats from './DownloadStats';
+import LiteStats from './LiteStats';
 import ReserveStats from './ReserveStats';
 import OnlineStats from './OnlineStats';
 import TapTapAdStats from './TapTapAdStats';
@@ -10,6 +11,7 @@ import TapTapAdStats from './TapTapAdStats';
  */
 const CHART_GROUPS = [
   { key: 'download', label: 'TapTap下载统计', desc: '下载趋势 / 热玩游戏 / 明细榜' },
+  { key: 'lite', label: 'TapTap极速版统计', desc: '极速版下载趋势 / 分布 / 明细榜' },
   { key: 'reserve', label: 'TapTap预约统计', desc: '预约趋势 / 预约榜 / 明细' },
   { key: 'online', label: 'TapPC在线人数统计', desc: '在线峰值 / 分布 / 明细' },
   { key: 'tapAd', label: 'TapTap广告统计', desc: '广告大盘 / 渠道明细' },
@@ -45,7 +47,7 @@ export default function TapTapReport() {
             TapTap 报表
           </h1>
           <div style={{ fontSize: 12.5, color: '#8A959E', marginTop: 6 }}>
-            下载 · 在线 · 广告 三大口径{activeDesc ? <span style={{ color: '#A7B0B8' }}> · {activeDesc}</span> : null}
+            下载 · 极速版 · 在线 · 广告 四大口径{activeDesc ? <span style={{ color: '#A7B0B8' }}> · {activeDesc}</span> : null}
           </div>
         </div>
       </div>
@@ -91,6 +93,7 @@ export default function TapTapReport() {
       </div>
 
       {chartGroup === 'download' && <DownloadStats />}
+      {chartGroup === 'lite' && <LiteStats />}
       {chartGroup === 'reserve' && <ReserveStats />}
       {chartGroup === 'online' && <OnlineStats />}
       {chartGroup === 'tapAd' && <TapTapAdStats />}

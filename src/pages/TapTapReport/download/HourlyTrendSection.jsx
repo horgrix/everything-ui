@@ -5,14 +5,14 @@ import { formatNumber, formatCompactNumber } from '../../../utils/formatters';
 
 /**
  * 追踪游戏下载趋势(游戏类型) — 近 24 小时增量堆叠柱
- * 四个系列：商业游戏 / 独立小游戏 / Maker小游戏（dws_taptap_download_v2_hourly）/ Lite游戏（dws_taptap_lite_download_v1_hourly）
+ * 三个系列：商业游戏 / 独立小游戏 / Maker小游戏（数据源 dws_taptap_download_v2_hourly）；极速版页传入单系列 Lite游戏
  *
  * 柱子可点击：点某一根 → 把下面「下载Top25明细查询条件」的统计窗口切到该小时，
  * 分布饼图与 Top25 明细随窗口一起刷新。
  *
  * @param {(hour: string) => void} [onSelectHour] 点击柱子回调，参数为 crawled_at（'YYYY-MM-DD HH'）
  */
-export default function HourlyTrendSection({ data, loading, error, updateLabel, onSelectHour, activeHour = null }) {
+export default function HourlyTrendSection({ data, loading, error, updateLabel, onSelectHour, activeHour = null, title = '追踪游戏下载趋势(游戏类型) — 近24小时（增量）' }) {
   // 同一小时把所有系列的值 + 合计一起列出
   const tooltipCustom = ({ series, dataPointIndex }) => {
     const values = (series || []).map((arr) => Number(arr?.[dataPointIndex] ?? 0));
@@ -31,7 +31,7 @@ export default function HourlyTrendSection({ data, loading, error, updateLabel, 
 
   return (
     <div className="mb-4">
-      <ChartCard title="追踪游戏下载趋势(游戏类型) — 近24小时（增量）" updateLabel={updateLabel} body>
+      <ChartCard title={title} updateLabel={updateLabel} body>
         <BarChart
           series={data?.series || []}
           loading={loading}
@@ -40,7 +40,7 @@ export default function HourlyTrendSection({ data, loading, error, updateLabel, 
           stacked
           totalLabels
           columnWidth="45%"
-          colors={['#8FA3B0', '#B08B8B', '#9B93A8', '#7FA8A0']}
+          colors={data?.series?.length ? data.series.map((sr) => sr.color) : ['#8FA3B0', '#B08B8B', '#9B93A8']}
           tooltipCustom={tooltipCustom}
           xaxisOverrides={data?.categories ? { type: 'category', categories: data.categories, labels: { rotate: -45 } } : {}}
           yaxisOverrides={{ title: { text: '增量下载数' }, labels: { formatter: (v) => formatCompactNumber(v) } }}

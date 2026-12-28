@@ -12,6 +12,17 @@ export function transformAggregate(rows) {
       { name: '商业游戏', color: '#8FA3B0', data: sorted.map((r) => Number(r.biz_download_count || 0)) },
       { name: '独立小游戏', color: '#B08B8B', data: sorted.map((r) => Number(r.mini_download_count || 0)) },
       { name: 'Maker小游戏', color: '#9B93A8', data: sorted.map((r) => Number(r.tmk_download_count || 0)) },
+    ],
+  };
+}
+
+/** Lite 近 24 小时下载趋势（极速版统计用，单系列） */
+export function transformLiteAggregate(rows) {
+  if (!rows || !rows.length) return { series: [], categories: [] };
+  const sorted = [...rows].sort((a, b) => (a.crawled_at < b.crawled_at ? -1 : 1));
+  return {
+    categories: sorted.map((r) => r.crawled_at),
+    series: [
       { name: 'Lite游戏', color: '#7FA8A0', data: sorted.map((r) => Number(r.lite_download_count || 0)) },
     ],
   };
